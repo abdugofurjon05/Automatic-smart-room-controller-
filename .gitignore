@@ -1,0 +1,12 @@
+# build output: .\build.bat makes these
+*.o
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+host/*.exe
+host/*.pdb
+host/*.ilk
+host/*.obj

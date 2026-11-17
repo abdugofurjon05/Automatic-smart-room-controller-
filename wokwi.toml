@@ -1,0 +1,10 @@
+# Wokwi VS Code extension reads this:  F1 -> "Wokwi: Select Config File" -> this file,
+# then F1 -> "Wokwi: Start Simulator".  Run build.bat first (it makes Main.hex / Main.elf).
+[wokwi]
+version = 1
+firmware = 'Main.hex'
+elf = 'Main.elf'
+# Serial port forwarding: the simulated USART2 becomes a TCP server that the
+# station reaches as rfc2217://localhost:4000 (tools/station/station.py).
+rfc2217ServerPort = 4000
+gdbServerPort = 3333   # F5 in VS Code attaches arm-none-eabi-gdb here; see .vscode/launch.json
