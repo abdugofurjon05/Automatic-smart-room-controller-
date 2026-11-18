@@ -333,3 +333,4 @@ the next run:
   the LEDs are inverted, delete `"transistor": "pnp"` in `diagram.json`.
 - **TM1637.** `stats` prints `tm1637 missing ACKs`: 0 means the display
   answered every byte.
+# Automatic-smart-room-controller-
