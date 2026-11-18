@@ -22,39 +22,54 @@ the OLED.
 
 ---
 
-## Where it goes
+## Documents
 
-This project builds with the course's toolchain and libraries, so it lives
-inside a clone of the course repository
-([gnoejh/soc3050code](https://github.com/gnoejh/soc3050code)):
+- **[Project report (PDF)](docs/Smart_Room_Controller_Report.pdf)** — the
+  full write-up: requirements, hardware, software architecture, every rule,
+  testing and results, problems found, limitations
+  ([HTML version](docs/report.html)).
+- **[Presentation slides (PDF)](docs/Smart_Room_Controller_Slides.pdf)**
+  ([HTML version](docs/slides.html): open it in a browser, arrow keys to
+  move, `F` for full screen).
 
-```
-git clone https://github.com/gnoejh/soc3050code
-cd soc3050code\projects2026_arm
-git clone <this repository> Smart_Room_Controller
-copy Smart_Room_Controller\station\l19_smart_room.py ..\tools\station\views\
-```
+## What is in this folder
 
-`station/l19_smart_room.py` is the station's room view; the station finds it
-in `tools/station/views/`.
+Everything needed to build, test and simulate, except the compiler:
+
+| | |
+|---|---|
+| `*.c`, `*.h` | the project: the room's rules (`app.c`) and the platform |
+| `lib/` | the RTOS, UART, I²C, OLED, ADC, buttons, buzzer, station-key and OLED-mirror drivers (from the SOC3050 course) |
+| `startup/` | the STM32C031C6 vector table and reset code, and the linker script |
+| `cmsis/` | the Arm CMSIS core headers and ST's register definitions for the chip |
+| `station/` | the PC ground station (Python + Tk) with the smart-room view |
+| `host/` | the PC tests of the room's logic |
+| `docs/` | the report, the slides, their figures |
+
+**The compiler** — `arm-none-eabi-gcc` (built with 15.2.1, xPack) — is
+found by `build.bat` in this order: the folder in `%ARM_GCC_PATH%`; the
+SOC3050 course repository cloned next to this folder
+(`..\soc3050code\tools\arm-toolchain\bin`); or `arm-none-eabi-gcc` on PATH
+([xPack](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases)
+or Arm GNU Toolchain).
 
 ## Run it
 
 ```
-cd projects2026_arm\Smart_Room_Controller
-.\build.bat                 FLASH 28996 B / 32 KB, RAM 11208 B / 12 KB, zero warnings
+.\build.bat                 FLASH 29248 B / 32 KB, RAM 11208 B / 12 KB, zero warnings
+./build.sh                  the same, from Git Bash / Linux / macOS (identical Main.bin)
 ```
 
-Then in VS Code: **F1 → "Wokwi: Select Config File" →
-`projects2026_arm/Smart_Room_Controller/wokwi.toml`**, then **F1 → "Wokwi:
-Start Simulator"**. The whole room is already wired in `diagram.json`.
-(No extension? `simulate.bat` opens the browser route.)
+Then in VS Code (with the Wokwi extension): open this folder, **F1 →
+"Wokwi: Start Simulator"**. The whole room is already wired in
+`diagram.json`. (No extension? `simulate.bat` opens the browser route.)
 
 **The big picture (optional, recommended for the demo):** with the
-simulation running, from the repository root:
+simulation running, from this folder ([uv](https://docs.astral.sh/uv/)
+fetches Python and pyserial on first use):
 
 ```
-uv run tools/station/station.py --view smartroom
+uv run station/station.py --view smartroom
 ```
 
 The room is drawn from above: the lamp lights the floor, the PIR's cone flashes
@@ -63,11 +78,37 @@ drives its lanes, and a 24-hour timeline shows the day. Click the picture and
 the keyboard drives the board: **`s`** someone moves (hold), **`a`** lamp
 button, **`b`** vacuum button, **`1`–`5`** air quality (1 clean … 5 smoke).
 
+**Is the air bad right now?** One word says it, the same on the OLED (right
+end of the AC line), in the station's *air quality* card, and in the shell's
+`aq` and `status` replies:
+
+| Air index | Word | What the board does |
+|---|---|---|
+| below `aq_off` (450) | **OK** | AC not needed |
+| `aq_off` … `aq_on` (450–599) | **FAIR** | AC keeps what it has (hysteresis) |
+| `aq_on` … `aq_alarm` (600–849) | **BAD** | AC on; the station's header shows **AIR BAD** |
+| `aq_alarm` and up (850+) | **ALARM** | AC on, red LED blinks, beep every 2 s; header blinks **AIR ALARM** |
+| no reading | **FAULT** | AC on (fail-safe), red LED solid |
+
+To make the air bad on purpose: press **`4`** (index 700 → BAD) or **`5`**
+(900 → ALARM) in the station, **`1`** to clean it again — or drag the Wokwi
+gas sensor's *ppm* slider up. The index is measured from the clean-air
+baseline taken at boot (the station shows it as *clean air 885* under the
+gauge), so 0 means "as clean as at boot".
+
+**When does the robot clean?** Press **SET TIME** on the station's vacuum
+card. A window opens: pick the hour and minute (or a quick button: 07:00 …
+22:00, *in 5 min*), the length in minutes, and press **SAVE SCHEDULE**
+(Enter). It shows when the next run will be — today or tomorrow, in room
+minutes and real seconds — and sends the board `clean HH:MM N`; it says
+*board confirmed* only once the board's next `$CFG` frame carries the new
+plan. **Clean now** sends `clean now`, **No schedule** sends `clean off`.
+
 **Host tests** (the room's logic on the PC, a week of room time in under a
 second):
 
 ```
-host\run.bat                62 checks, 0 failed
+host\run.bat                70 checks, 0 failed
 ```
 
 `run.bat` uses `gcc` if it is on PATH; otherwise it fetches zig's C compiler
@@ -133,6 +174,7 @@ for the AC (and another for the lamp). The relays are set to
 | `lamp N` / `lamp on\|off\|auto` | lamp timeout (min) / manual override |
 | `empty N` | minutes without motion before the room counts as empty (default 10) |
 | `wait N` | how long a run may wait for an empty room before it is skipped (120) |
+| `aq` | the air now and its word, e.g. `air 700 = BAD (OK below 450, FAIR below 600, …)` |
 | `aq ON OFF [ALARM]` | AC thresholds, e.g. `aq 600 450 850` (needs ON ≥ OFF + 20) |
 | `ac auto\|on\|off` / `ac N` | AC mode / minimum on-off time (min) |
 | `sensor fail\|ok` | inject / remove an air-sensor fault |
@@ -220,7 +262,7 @@ index is how far the reading has climbed from there to the top of the range:
 | R5 | Lamp timeout accuracy | off within one step after `lamp_min` | 300.0 s room (limit 300 s, step 1.2 s) | host test [2] | ✔ |
 | R6 | Schedule never missed, even at speed 3600 | run starts | started | host test [11] | ✔ |
 | R7 | OLED I²C load | ≤ 25 % of bus time | 6.7 % (748 B/s) | host test [14] | ✔ |
-| R8 | CPU and stacks on the board | idle ≥ 50 %, every stack ≤ 75 %, no `over` | *to measure* | `stats` after 60 s in Wokwi | — |
+| R8 | CPU and stacks on the board | idle ≥ 50 %, every stack ≤ 75 %, no `over` | idle **43 %** in Wokwi (display task 52 %: polled I²C at Wokwi's ~100 kHz); stacks not yet read | station's `$CPU` card, 2026-11-17 run | ✘ in Wokwi |
 | R9 | Motion → motor off on the board | ≤ 40 ms (input 10 + app 20 + margin) | *to measure* | `stats` resp max of input + app | — |
 
 ## Faults and their defined behaviour
@@ -228,14 +270,15 @@ index is how far the reading has climbed from there to the top of the range:
 | Fault | Behaviour | Shown by |
 |---|---|---|
 | Someone moves while the robot cleans | motor stops in the same step; resumes after 10 quiet min | demo step 6, host [9] |
-| Air sensor fails (ADC timeout, or `sensor fail`) | AC on (fail-safe ventilation), red LED solid, beep every 2 s; recovers by itself | demo step 7, host [6] |
+| Air sensor fails (the ADC does not start at boot, or `sensor fail`) | AC on (fail-safe ventilation), red LED solid, beep every 2 s; recovers by itself | demo step 7, host [6] |
+| A single ADC read times out mid-run | **not yet a fault**: `pad_read()` reports it as 0 = clean air (see the report, *Limitations*) | — |
 | A task hangs or spins (`hang display`) | watchdog not fed → reset in ≤ 1.5 s; relays boot OFF | demo step 8, host [15] |
 | OLED missing | runs without it (`oled: no ACK`), everything else works | banner |
 | Room never empties at cleaning time | run skipped after `wait_min`, logged | host [10] |
 
 ## Memory
 
-`FLASH 28996 B / 32768 (88.5 %)`, `RAM 11208 B / 12288 (91.2 %)` — stacks:
+`FLASH 29248 B / 32768 (89.3 %)`, `RAM 11208 B / 12288 (91.2 %)` — stacks:
 input 160, app 224, telem 288, display 224, health 256, shell 320 words.
 Check the high-water marks with `stats`.
 
@@ -251,9 +294,11 @@ Check the high-water marks with `stats`.
 | `tm1637.c/.h` | the 7-segment clock, bit-banged |
 | `oled_diff.c/.h` | send only OLED pages that changed |
 | `health.c`, `wdog.c`, `prof.c` | from the template, unchanged |
-| `host/test_app.c`, `host/run.bat` | 62 checks on the PC |
+| `host/test_app.c`, `host/run.bat` | 70 checks on the PC |
 | `diagram.json`, `wokwi.toml` | the Wokwi circuit and config |
-| `tools/station/views/l19_smart_room.py` | the station's room view |
+| `station/station.py`, `station/views/l19_smart_room.py` | the ground station and its room view (air verdict, SET TIME window) |
+| `lib/`, `startup/`, `cmsis/` | course drivers, startup code and register headers, carried so the project builds on its own |
+| `build.bat`, `build.sh` | the build (Windows / Git Bash, Linux, macOS) |
 
 ## Wokwi: what is verified, what is not
 

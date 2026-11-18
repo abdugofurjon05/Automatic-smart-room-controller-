@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360">
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .s{font-size:12px;fill:#52606d}
+    .z{font-size:13px;font-weight:700}
+    .n{font-size:11.5px}
+  </style>
+  <rect width="900" height="360" fill="#ffffff"/>
+  <!-- zones -->
+  <rect x="70" y="161" width="730" height="99" fill="#e8f6ee"/>
+  <rect x="70" y="128" width="730" height="33" fill="#fff8e1"/>
+  <rect x="70" y="73"  width="730" height="55" fill="#fff0e0"/>
+  <rect x="70" y="40"  width="730" height="33" fill="#fdecec"/>
+  <text class="z" x="808" y="214" style="fill:#1f9d55">OK</text>
+  <text class="z" x="808" y="149" style="fill:#b88a00">FAIR</text>
+  <text class="z" x="808" y="105" style="fill:#e07b00">BAD</text>
+  <text class="z" x="808" y="61"  style="fill:#d64545">ALARM</text>
+  <!-- thresholds -->
+  <line x1="70" y1="128" x2="800" y2="128" stroke="#e07b00" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="70" y1="161" x2="800" y2="161" stroke="#1f9d55" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="70" y1="73"  x2="800" y2="73"  stroke="#d64545" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="s" x="64" y="132" text-anchor="end">600 on</text>
+  <text class="s" x="64" y="165" text-anchor="end">450 off</text>
+  <text class="s" x="64" y="77"  text-anchor="end">850</text>
+  <text class="s" x="64" y="264" text-anchor="end">0</text>
+  <text class="s" x="64" y="44"  text-anchor="end">1000</text>
+  <line x1="70" y1="40" x2="70" y2="260" stroke="#61707e"/>
+  <line x1="70" y1="260" x2="800" y2="260" stroke="#61707e"/>
+  <text class="s" x="14" y="150" transform="rotate(-90 14 150)" text-anchor="middle">air index</text>
+
+  <!-- the air -->
+  <polyline fill="none" stroke="#1f2933" stroke-width="2.6" stroke-linejoin="round"
+    points="70,194 143,187.4 216,167.6 274.4,150 318.2,136.8 347.4,130.2 362,126.9 376.6,129.8 391.2,125.4 405.8,119.2 449.6,106 493.4,101.6 537.2,108.2 581,125.8 610.2,136.8 639.4,150 661.3,156.6 683.2,159.7 697.8,161.7 712.4,159.9 727,163.2 763.5,172 800,176.4"/>
+  <!-- the wobbles -->
+  <circle cx="376.6" cy="129.8" r="6" fill="none" stroke="#e07b00" stroke-width="2"/>
+  <line x1="376.6" y1="123" x2="376.6" y2="50" stroke="#e07b00" stroke-dasharray="3 3"/>
+  <text class="n" x="382" y="56">dips under 600 — AC stays ON</text>
+  <circle cx="712.4" cy="159.9" r="6" fill="none" stroke="#1f9d55" stroke-width="2"/>
+  <line x1="712.4" y1="153" x2="712.4" y2="90" stroke="#1f9d55" stroke-dasharray="3 3"/>
+  <text class="n" x="706" y="86" text-anchor="end">rises over 450 — AC stays OFF</text>
+
+  <!-- the AC -->
+  <text class="s" x="64" y="309" text-anchor="end">AC relay</text>
+  <rect x="70" y="292" width="730" height="26" rx="5" fill="#eef1f4"/>
+  <rect x="362" y="292" width="335.8" height="26" rx="5" fill="#2f6fdf"/>
+  <text x="529" y="310" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#ffffff">ON</text>
+  <text class="s" x="216" y="310" text-anchor="middle">OFF</text>
+  <text class="s" x="750" y="310" text-anchor="middle">OFF</text>
+  <line x1="362" y1="126.9" x2="362" y2="292" stroke="#2f6fdf" stroke-dasharray="2 3"/>
+  <line x1="697.8" y1="161.7" x2="697.8" y2="292" stroke="#2f6fdf" stroke-dasharray="2 3"/>
+  <text class="s" x="70" y="346">time →   The gap between the two lines is the hysteresis; a 3-minute minimum on/off time and a Q4 filter (α = 1/8) add to it.</text>
+</svg>

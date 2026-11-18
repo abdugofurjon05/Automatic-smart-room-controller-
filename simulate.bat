@@ -17,8 +17,8 @@ echo   1. F1 -^> "Wokwi: Select Config File" -^> pick
 echo        %~dp0wokwi.toml
 echo   2. F1 -^> "Wokwi: Start Simulator".  diagram.json is read
 echo      from this folder: the whole room is already wired.
-echo   3. Optional, the big picture, from the repository root:
-echo        uv run tools/station/station.py --view smartroom
+echo   3. Optional, the big picture, from this folder:
+echo        uv run station/station.py --view smartroom
 echo      (the room drawn live; click it, then s / a / b / 1-5).
 echo.
 echo  IN THE BROWSER (no extension):

@@ -1,0 +1,12 @@
+[project]
+name = "smart-room-controller"
+version = "1.0.0"
+description = "Ground station for the Smart Room Controller (STM32C031C6): the room drawn live from the board's telemetry"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pyserial>=3.5",
+]
+
+[tool.uv]
+package = false

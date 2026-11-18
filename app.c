@@ -129,6 +129,22 @@ static uint32_t sat_add(uint32_t a, uint32_t b)
 const room_state_t *app_state(void) { return &s; }
 const room_cfg_t   *app_cfg(void)   { return &cfg; }
 
+/* The air in one word, by the three thresholds:
+ *   below aq_off  OK      the AC has nothing to do
+ *   below aq_on   FAIR    between the thresholds: the AC keeps what it has
+ *   below alarm   BAD     the AC turns on
+ *   above         ALARM   red LED, a beep every 2 s
+ * A failed sensor has no air reading at all: FAULT. */
+const char *app_air_word(int aq)
+{
+    if (s.aq_fault)                  { return "FAULT"; }
+    if (aq < 0)                      { return "--"; }     /* no reading yet */
+    if (aq < (int)cfg.aq_off)        { return "OK"; }
+    if (aq < (int)cfg.aq_on)         { return "FAIR"; }
+    if (aq < (int)cfg.aq_alarm)      { return "BAD"; }
+    return "ALARM";
+}
+
 void app_clock(uint8_t *hh, uint8_t *mm)
 {
     *hh = (uint8_t)(s.tod_ms / 3600000u);
@@ -417,13 +433,23 @@ void app_draw(void)
         oled_text(11, 8, "LAMP OFF auto", OLED_ON);
     }
 
-    /* ---- page 2: AC and the air number ------------------------------------ */
+    /* ---- page 2: AC, the air number, and what it means -------------------
+     * The verdict word (OK / FAIR / BAD / DANGER) sits at the right edge so
+     * nobody has to remember the thresholds to know if the air is bad. */
     oled_sprite(0, 16, 8, 8, ICON_SNOW, OLED_ON);
     if (s.aq_fault) {
         oled_printf(11, 16, "AC %-3s SENSOR!", s.ac ? "ON" : "OFF");
     } else {
-        oled_printf(11, 16, "AC %-3s air %d%s", s.ac ? "ON" : "OFF", aq,
-                    s.ac_mode == AC_AUTO ? "" : " *");     /* *: forced from the shell */
+        const char *word = app_air_word(aq);
+        const char *forced = s.ac_mode == AC_AUTO ? "" : "*";       /* *: forced from the shell */
+        int wx = OLED_W - 6 * (int)strlen(word);
+        char left[24];
+        int len = snprintf(left, sizeof left, "AC %-3s%s air %d", s.ac ? "ON" : "OFF", forced, aq);
+        if (11 + 6 * len + 3 > wx) {                 /* no room for the word: drop "air" */
+            snprintf(left, sizeof left, "AC %-3s%s %d", s.ac ? "ON" : "OFF", forced, aq);
+        }
+        oled_text(11, 16, left, OLED_ON);
+        oled_text(wx, 16, word, OLED_ON);
     }
 
     /* ---- page 3: the air bar, ticks at the two thresholds ----------------- */
@@ -563,9 +589,9 @@ static int status(char *r, size_t n)
         s.lamp ? "ON" : "OFF", lm[s.lamp_mode], (unsigned)cfg.lamp_min);
     if (k < 0 || (size_t)k >= n) { return k; }
     int k2 = snprintf(r + k, n - (size_t)k,
-        "air   %d%s (AC on >= %u, off <= %u, alarm >= %u) AC %s (%s), min %u min\n"
+        "air   %d %s (AC on >= %u, off <= %u, alarm >= %u) AC %s (%s), min %u min\n"
         "vac   %s, %lu/%u min, plan ",
-        (int)s.aq, s.aq_fault ? " SENSOR FAULT" : "", (unsigned)cfg.aq_on, (unsigned)cfg.aq_off,
+        (int)s.aq, app_air_word(s.aq), (unsigned)cfg.aq_on, (unsigned)cfg.aq_off,
         (unsigned)cfg.aq_alarm, s.ac ? "ON" : "OFF", am[s.ac_mode], (unsigned)cfg.ac_min_min,
         vs[s.vac], (unsigned long)(s.vac_done_ms / MIN_MS), (unsigned)cfg.clean_min);
     if (k2 < 0 || (size_t)(k + k2) >= n) { return k + k2; }
@@ -653,9 +679,12 @@ int app_command(const char *line, char *r, size_t n)
     }
     if (word(line, "aq")) {
         const char *q = skip(line + 2);
-        if (*q == '\0') { return snprintf(r, n, "air %d: AC on >= %u, off <= %u, alarm >= %u",
-                                          (int)s.aq, (unsigned)cfg.aq_on, (unsigned)cfg.aq_off,
-                                          (unsigned)cfg.aq_alarm); }
+        if (*q == '\0') {
+            return snprintf(r, n, "air %d = %s   (OK below %u, FAIR below %u, BAD below %u, then ALARM;"
+                                  " AC on at %u, off at %u)",
+                            (int)s.aq, app_air_word(s.aq), (unsigned)cfg.aq_off, (unsigned)cfg.aq_on,
+                            (unsigned)cfg.aq_alarm, (unsigned)cfg.aq_on, (unsigned)cfg.aq_off);
+        }
         p = number(q, &a);
         p = p ? number(p, &b) : 0;
         c = cfg.aq_alarm;

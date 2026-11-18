@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Room Controller — Project Report</title>
+<style>
+  :root{
+    --ink:#1f2933; --muted:#52606d; --line:#d5dde5; --soft:#f5f7fa;
+    --blue:#2f6fdf; --green:#1f9d55; --orange:#e07b00; --red:#d64545; --purple:#7b4fd0;
+  }
+  *{box-sizing:border-box}
+  html{background:#fff}
+  body{margin:0;color:var(--ink);background:#fff;font:15px/1.6 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+  main{max-width:920px;margin:0 auto;padding:32px 24px 64px}
+  h1,h2,h3,h4{line-height:1.25;color:#111b24}
+  h2{font-size:24px;margin:44px 0 12px;padding-top:10px;border-top:2px solid var(--ink)}
+  h3{font-size:18px;margin:28px 0 8px}
+  h4{font-size:15px;margin:18px 0 4px}
+  p{margin:8px 0 10px}
+  a{color:var(--blue)}
+  code,.m{font-family:Consolas,"Courier New",monospace;font-size:.92em}
+  code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  pre{background:#0f1720;color:#e6edf3;border-radius:8px;padding:12px 14px;overflow-x:auto;font:12.5px/1.5 Consolas,"Courier New",monospace;margin:10px 0 14px;white-space:pre}
+  pre .c{color:#8fa3b5}
+  pre .k{color:#7fd1ff}
+  table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-weight:600}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  figure{margin:16px 0 20px;text-align:center}
+  figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  figcaption{font-size:13px;color:var(--muted);margin-top:6px;text-align:left}
+  .note{border-left:4px solid var(--blue);background:#eef4fe;padding:8px 12px;border-radius:0 6px 6px 0;margin:12px 0}
+  .warn{border-left-color:var(--orange);background:#fff6ea}
+  .bad{border-left-color:var(--red);background:#fdf0f0}
+  .ok{color:var(--green);font-weight:700}
+  .no{color:var(--red);font-weight:700}
+  .pend{color:var(--orange);font-weight:700}
+  .cover{min-height:92vh;display:flex;flex-direction:column;justify-content:center;border-bottom:none}
+  .cover .kicker{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .cover h1{font-size:46px;margin:10px 0 6px}
+  .cover .sub{font-size:20px;color:var(--muted);margin:0 0 30px}
+  .cover dl{display:grid;grid-template-columns:150px 1fr;gap:6px 16px;font-size:15px;margin:24px 0 0}
+  .cover dt{color:var(--muted)}
+  .cover dd{margin:0;font-weight:600}
+  .abstract{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-top:30px}
+  .toc ol{columns:2;column-gap:40px;padding-left:22px;margin:6px 0}
+  .toc li{margin:2px 0;break-inside:avoid}
+  .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  .kv div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+  .kv b{display:block;font-size:22px}
+  .kv span{font-size:12.5px;color:var(--muted)}
+  @media (max-width:640px){
+    main{padding:20px 16px 48px}
+    .toc ol{columns:1}
+    .kv{grid-template-columns:repeat(2,1fr)}
+    .cover h1{font-size:34px}
+    table{display:block;overflow-x:auto}
+  }
+  @page{size:A4;margin:16mm 15mm 16mm 15mm}
+  @media print{
+    body{font-size:10.5pt}
+    main{max-width:none;padding:0}
+    h2{margin-top:26px;break-after:avoid}
+    h2.pb{break-before:page}
+    h3,h4{break-after:avoid}
+    figure,pre,.note,.kv{break-inside:avoid}
+    tr{break-inside:avoid}
+    .cover{min-height:auto;height:255mm;break-after:page}
+    a{color:var(--ink);text-decoration:none}
+    pre{white-space:pre-wrap;overflow:visible;font-size:8.4pt;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<section class="cover">
+  <div class="kicker">SOC3050 Embedded Systems · Final Project · Track D</div>
+  <h1>Smart Room Controller</h1>
+  <p class="sub">An automatic lamp, air conditioner and vacuum robot on an STM32 Cortex-M0+, with a preemptive RTOS, a watchdog and a PC ground station</p>
+  <dl>
+    <dt>Author</dt><dd>Abdug'ofurjon Shuhratov</dd>
+    <dt>Course</dt><dd>SOC3050 Embedded Systems (ARM edition)</dd>
+    <dt>Target</dt><dd>ST Nucleo-C031C6 — STM32C031C6, Cortex-M0+, 48 MHz</dd>
+    <dt>Tools</dt><dd>arm-none-eabi-gcc 15.2.1, CMSIS (no HAL), Wokwi simulator, Python ground station</dd>
+    <dt>Date</dt><dd>November 2026</dd>
+  </dl>
+  <div class="abstract">
+    <b>Abstract.</b> The Smart Room Controller runs a room by itself. A PIR motion sensor switches the
+    lamp; an MQ-2 gas sensor drives the air conditioner through a relay, with hysteresis, a
+    compressor-protecting minimum on/off time and a fail-safe; and a stepper-driven vacuum robot
+    cleans at a scheduled time, but only once the room is empty, stopping in the same 20 ms
+    control step if anyone moves. The firmware is bare-metal C on CMSIS registers, organised as six
+    tasks on a small preemptive RTOS, guarded by a hardware watchdog that is fed only when every task
+    is alive. The room's rules live in one pure-C file that also compiles on a PC, where 70 automated
+    checks — including a seven-day randomised safety test — pass. The design was run in the Wokwi
+    simulator and observed through a purpose-built ground station. The report describes the
+    hardware, the software, every rule, the tests and their results, the problems found and fixed,
+    and what remains to be measured.
+  </div>
+</section>
+
+<section class="toc">
+  <h2 class="flow">Contents</h2>
+  <ol>
+    <li><a href="#intro">Introduction</a></li>
+    <li><a href="#req">Requirements</a></li>
+    <li><a href="#hw">Hardware</a></li>
+    <li><a href="#arch">Software architecture</a></li>
+    <li><a href="#rules">The room's rules</a></li>
+    <li><a href="#io">Inputs and outputs in detail</a></li>
+    <li><a href="#comm">Communication: telemetry and shell</a></li>
+    <li><a href="#rel">Reliability: watchdog and faults</a></li>
+    <li><a href="#station">The ground station</a></li>
+    <li><a href="#test">Testing and results</a></li>
+    <li><a href="#problems">Problems found and solved</a></li>
+    <li><a href="#limits">Limitations and future work</a></li>
+    <li><a href="#theory">Course theory applied</a></li>
+    <li><a href="#concl">Conclusion</a></li>
+    <li><a href="#appA">Appendix A — build and run</a></li>
+    <li><a href="#appB">Appendix B — files</a></li>
+    <li><a href="#appC">Appendix C — frame formats</a></li>
+  </ol>
+</section>
+
+<!-- ======================================================================= -->
+<h2 id="intro" class="pb">1. Introduction</h2>
+<p>
+  Most rooms still need a person to do three dull jobs: switch the light on and off, run the air
+  conditioner when the air gets bad, and vacuum the floor. Each job has a simple rule, but each rule
+  has an edge that makes a naive solution annoying or unsafe: a lamp on a plain timer goes off on a
+  person sitting still; an AC on a single threshold clicks on and off as the reading wobbles; and a
+  robot vacuum that starts on a timer drives into people's feet.
+</p>
+<p>
+  The goal of this project is a controller that does all three jobs with <b>no switch at all</b>,
+  and handles those edges correctly:
+</p>
+<table>
+  <tr><th>Job</th><th>Sensor</th><th>Actuator</th><th>Rule, in one line</th></tr>
+  <tr><td><b>Lamp</b></td><td>PIR motion sensor</td><td>lamp relay</td><td>on at motion; off after 5 min with no motion; button A overrides until the room is quiet again</td></tr>
+  <tr><td><b>Air</b></td><td>MQ-2 gas sensor</td><td>AC relay, alarm LED, buzzer</td><td>AC on at index ≥ 600, off at ≤ 450 (hysteresis), never switched within 3 min of the last switch; alarm at ≥ 850; a failed sensor turns the AC on (fail-safe)</td></tr>
+  <tr><td><b>Vacuum</b></td><td>room clock + PIR</td><td>stepper motor via A4988</td><td>at the scheduled time, wait for an empty room (10 min without motion), clean 20 min, dock; any motion stops the motor in the same control step</td></tr>
+</table>
+<p>
+  The room has its own clock, which runs <b>60 times faster</b> than real time by default
+  (one real second is one room minute), so a whole day can be demonstrated in 24 real minutes, or
+  in 2.4 minutes with <code>speed 600</code>. Every rule is written in room minutes.
+</p>
+<h3>Scope</h3>
+<p>
+  The system was built for the course's board, the ST Nucleo-C031C6, and developed and demonstrated
+  in the <b>Wokwi</b> simulator, where the complete room — sensors, relays, motor driver, displays —
+  is wired in <code>diagram.json</code>. In the simulation the two relays switch LEDs that stand for
+  the lamp and the AC. The software is written so that nothing changes on real hardware except
+  what the simulator does not model (Section 12).
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="req">2. Requirements</h2>
+<h3>2.1 Functional requirements</h3>
+<table>
+  <tr><th>#</th><th>The controller shall …</th></tr>
+  <tr><td>F1</td><td>turn the lamp on when motion is detected, and off after <code>lamp_min</code> (default 5) room minutes with no motion</td></tr>
+  <tr><td>F2</td><td>let button A switch the lamp by hand; the manual state ends by itself once the room has been quiet for <code>lamp_min</code></td></tr>
+  <tr><td>F3</td><td>turn the AC on when the air index reaches <code>aq_on</code> (600) and off when it falls to <code>aq_off</code> (450), and never switch it twice within <code>ac_min_min</code> (3) minutes</td></tr>
+  <tr><td>F4</td><td>raise an alarm (red LED, a beep every 2 s) at <code>aq_alarm</code> (850) or on a sensor failure, and on a failure turn the AC on</td></tr>
+  <tr><td>F5</td><td>start a cleaning run every day at <code>clean_at</code> (08:30), but only once the room has been empty for <code>empty_min</code> (10) minutes; skip the run if it is not empty within <code>wait_min</code> (120)</td></tr>
+  <tr><td>F6</td><td>stop the vacuum motor whenever motion is seen while cleaning, and resume only when the room is empty again</td></tr>
+  <tr><td>F7</td><td>show the room's state on an OLED dashboard and the time on a 7-segment clock</td></tr>
+  <tr><td>F8</td><td>accept commands over the serial port to set the clock, the schedule, thresholds and modes, and report its state</td></tr>
+  <tr><td>F9</td><td>reset itself if any of its periodic tasks stops running</td></tr>
+  <tr><td>F10</td><td>stream its state to a PC, where a ground station draws the room and lets the user set the cleaning time</td></tr>
+</table>
+<h3>2.2 Measurable requirements</h3>
+<p>Each requirement has a limit and a method; the results are in Section 10.</p>
+<table>
+  <tr><th>#</th><th>Requirement</th><th>Limit</th><th>Method</th></tr>
+  <tr><td>R1</td><td>Lamp reacts to motion</td><td>in the same app step (≤ 20 ms) after the input task sees it</td><td>host test [2]</td></tr>
+  <tr><td>R2</td><td>AC reacts to bad air</td><td>≤ 500 ms</td><td>host test [4]</td></tr>
+  <tr><td>R3</td><td>AC relay does not chatter on a noisy sensor</td><td>≤ 2 switches in 1000 s of ±25 noise at the threshold</td><td>host test [4]</td></tr>
+  <tr><td>R4</td><td>Vacuum never runs while someone moves</td><td>0 steps with the motor on during motion</td><td>host fuzz test [9]</td></tr>
+  <tr><td>R5</td><td>Lamp timeout accuracy</td><td>off within one step after <code>lamp_min</code></td><td>host test [2]</td></tr>
+  <tr><td>R6</td><td>Schedule never missed, even at speed 3600</td><td>the run starts</td><td>host test [11]</td></tr>
+  <tr><td>R7</td><td>OLED I²C load</td><td>≤ 25 % of bus time</td><td>host test [14]</td></tr>
+  <tr><td>R8</td><td>CPU and stacks on the board</td><td>idle ≥ 50 %, every stack ≤ 75 %, no overruns</td><td><code>$CPU</code> / <code>stats</code> in Wokwi</td></tr>
+  <tr><td>R9</td><td>Motion → motor off on the board</td><td>≤ 40 ms (input 10 + app 20 + margin)</td><td><code>stats</code> response times</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="hw">3. Hardware</h2>
+<figure>
+  <img src="img/system.svg" alt="Block diagram: four sensors on the left feed the Nucleo-C031C6; relays, motor driver, LEDs and buzzer on the right; OLED, 7-segment clock and the PC station below.">
+  <figcaption><b>Figure 1.</b> The system. Green: sensors. Orange: actuators. Grey: displays. Purple: the PC.</figcaption>
+</figure>
+<h3>3.1 The microcontroller</h3>
+<p>
+  The <b>STM32C031C6</b> is an entry-level Arm <b>Cortex-M0+</b> at 48 MHz with 32 KB of flash and
+  12 KB of SRAM, no FPU and no cache. It is the course's target and the STM32 that Wokwi simulates.
+  The firmware uses it through the CMSIS register definitions only — no vendor HAL — so every
+  peripheral access in this report is a register write that can be checked against the reference
+  manual (RM0490).
+</p>
+<h3>3.2 Parts</h3>
+<table>
+  <tr><th>Part (Wokwi)</th><th>Role</th><th>Settings</th></tr>
+  <tr><td>Nucleo-C031C6</td><td>the controller</td><td>LD4 (PA5) blinks while the watchdog is fed</td></tr>
+  <tr><td>PIR motion sensor</td><td>people</td><td>delay 4 s, inhibit 1 s</td></tr>
+  <tr><td>Gas sensor (MQ-2)</td><td>air quality</td><td>400 ppm at start; analog output on PA4</td></tr>
+  <tr><td>2 push buttons</td><td>A = lamp, B = vacuum</td><td>keyboard keys <code>a</code>, <code>b</code></td></tr>
+  <tr><td>2 relay modules</td><td>lamp, air conditioner</td><td><code>"transistor": "pnp"</code> so IN high = contact closed</td></tr>
+  <tr><td>A4988 + NEMA-17 stepper</td><td>the vacuum robot's motor</td><td>STEP/DIR interface</td></tr>
+  <tr><td>4 LEDs</td><td>LAMP (yellow) and AC (blue) behind the relays; VAC (green); ALARM (red)</td><td></td></tr>
+  <tr><td>Buzzer</td><td>alarm and confirmation tones</td><td>volume 0.2</td></tr>
+  <tr><td>SSD1306 OLED 128×64</td><td>the dashboard</td><td>I²C address 0x3C</td></tr>
+  <tr><td>TM1637 4-digit display</td><td>the wall clock</td><td>cyan, with colon</td></tr>
+</table>
+<h3>3.3 Pin map</h3>
+<table>
+  <tr><th>Pin</th><th>Function</th><th>Configuration</th></tr>
+  <tr><td>PB0</td><td>PIR OUT</td><td>input, pull-down, <b>EXTI line 0</b> rising edge, NVIC priority 2</td></tr>
+  <tr><td>PA4</td><td>MQ-2 AOUT</td><td>analog, ADC channel 4</td></tr>
+  <tr><td>PB4 / PB5</td><td>button A / button B</td><td>input, pull-up, debounced in software</td></tr>
+  <tr><td>PB1</td><td>lamp relay IN</td><td>push-pull output</td></tr>
+  <tr><td>PA7</td><td>AC relay IN</td><td>push-pull output</td></tr>
+  <tr><td>PA8 / PA9</td><td>A4988 STEP / DIR</td><td>push-pull outputs; STEP pulsed ≥ 1 µs</td></tr>
+  <tr><td>PB10 / PB2</td><td>VAC LED / ALARM LED</td><td>push-pull outputs</td></tr>
+  <tr><td>PA6</td><td>buzzer</td><td>TIM3 channel 1, PWM 50 % duty</td></tr>
+  <tr><td>PB8 / PB9</td><td>OLED SCL / SDA</td><td>I²C1, 400 kHz configured</td></tr>
+  <tr><td>PB13 / PB14</td><td>TM1637 CLK / DIO</td><td>bit-banged; DIO released (input, pull-up) for each ACK</td></tr>
+  <tr><td>PA2 / PA3</td><td>USART2 TX / RX</td><td>115 200 baud, interrupt-driven</td></tr>
+  <tr><td>PA5</td><td>LD4</td><td>toggled by the health task on every watchdog feed</td></tr>
+</table>
+<h3>3.4 How a 3.3 V pin switches an air conditioner</h3>
+<p>
+  A GPIO pin can source a few milliamps at 3.3 V; an AC draws amps at mains voltage. The bridge is a
+  <b>relay module</b>: the pin drives the base of the module's transistor, which energises the relay
+  coil, whose contact (COM–NO) closes the AC's circuit. The two circuits never touch — the relay is
+  also the isolation barrier. On a real unit the contact would replace the thermostat's call wire
+  or switch the unit's supply; a modern split AC would instead be driven by an IR LED replaying its
+  remote control's codes. The relays are set to <code>pnp</code> mode so that a high pin means a
+  closed contact, which keeps the firmware's logic positive.
+</p>
+<h3>3.5 The vacuum robot's motor</h3>
+<p>
+  The robot is represented by a stepper motor behind an <b>A4988</b> driver. One rising edge on STEP
+  moves the motor one full step (1.8°); DIR picks the direction. The input task sends one pulse
+  every 10 ms while the app says the robot is cleaning — 100 steps/s, half a revolution per second —
+  and the app flips DIR every 2 room minutes, so the motor visibly reverses at the end of each
+  "lane". Stopping the motor is therefore immediate: the next 10 ms period simply sends no pulse.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="arch">4. Software architecture</h2>
+<figure>
+  <img src="img/layers.svg" alt="Layer diagram: ground station, application (app.c), platform (Main.c, shell.c), drivers, hardware. The application layer also compiles on the PC.">
+  <figcaption><b>Figure 2.</b> Layers. The application layer has no hardware dependency, which is what allows it to be tested on a PC.</figcaption>
+</figure>
+<h3>4.1 The central design rule: the logic is pure C</h3>
+<p>
+  All of the room's behaviour is in <code>app.c</code>. It includes no device header, touches no
+  register, calls no RTOS function and uses no floating point. It learns the passage of time
+  <i>only</i> from the <code>dt_ms</code> argument of <code>app_step()</code>. The platform
+  (<code>Main.c</code>) gathers the inputs, calls the app under a lock, and writes the outputs to the
+  pins. This split has three consequences:
+</p>
+<ul>
+  <li>the same inputs always give the same room — the logic is deterministic;</li>
+  <li>the very same file compiles with the PC's compiler, so a week of room time can be simulated and checked in under a second (Section 10);</li>
+  <li>the platform can change (another board, another RTOS) without touching a single rule.</li>
+</ul>
+<pre><span class="c">/* app.h - the whole interface between the rules and the platform */</span>
+<span class="k">void</span> app_init(uint32_t seed);
+<span class="k">void</span> app_step(uint32_t dt_ms, <span class="k">const</span> room_in_t *in);  <span class="c">/* 50 Hz, under app_lock */</span>
+<span class="k">void</span> app_outputs(room_out_t *out);                     <span class="c">/* lamp, ac, vac, dir, LEDs */</span>
+<span class="k">void</span> app_draw(<span class="k">void</span>);                                   <span class="c">/* the OLED dashboard       */</span>
+<span class="k">int</span>  app_telemetry(<span class="k">char</span> *body, size_t n);              <span class="c">/* one $ROOM / $CFG body    */</span>
+<span class="k">int</span>  app_command(<span class="k">const char</span> *line, <span class="k">char</span> *reply, size_t n); <span class="c">/* shell commands           */</span>
+<span class="k">void</span> app_sound(uint32_t hz, uint32_t ms);              <span class="c">/* provided BY the platform */</span></pre>
+
+<h3>4.2 Tasks</h3>
+<p>
+  The firmware runs on the course's small kernel (<code>lib/os.c</code>): fixed-priority preemptive
+  scheduling with round-robin among equal priorities, a 1 ms SysTick, context switches in PendSV,
+  sleeping (<code>os_delay</code>, drift-free <code>os_delay_until</code>), and mutexes with priority
+  inheritance. Higher numbers are more urgent.
+</p>
+<figure>
+  <img src="img/tasks.svg" alt="Six tasks by priority: input 5, app 4, telem 3, display 2, health and shell 1, idle 0; and the shared data with its protection.">
+  <figcaption><b>Figure 3.</b> Tasks by priority, and every piece of shared data with the mechanism that protects it.</figcaption>
+</figure>
+<table>
+  <tr><th>Task</th><th class="n">Prio</th><th>Rate</th><th>Work</th><th class="n">Stack</th><th>Watched</th></tr>
+  <tr><td>input</td><td class="n">5</td><td>100 Hz</td><td>PIR level and EXTI edges, buttons, gas ADC, station keys; buzzer; vacuum STEP pulses</td><td class="n">640 B</td><td>yes</td></tr>
+  <tr><td>app</td><td class="n">4</td><td>50 Hz</td><td><code>app_step()</code>; relays, LEDs, DIR</td><td class="n">896 B</td><td>yes</td></tr>
+  <tr><td>telem</td><td class="n">3</td><td>10 Hz</td><td><code>$ROOM</code>/<code>$CFG</code>, event log; <code>$SYS</code> and <code>$CPU</code> once a second</td><td class="n">1152 B</td><td>yes</td></tr>
+  <tr><td>display</td><td class="n">2</td><td>≤ 20 Hz, best effort</td><td>OLED (changed pages only), TM1637, <code>$FB</code> mirror</td><td class="n">896 B</td><td>yes</td></tr>
+  <tr><td>health</td><td class="n">1</td><td>4 Hz</td><td>feeds the IWDG only if all four watched tasks beat</td><td class="n">1024 B</td><td>—</td></tr>
+  <tr><td>shell</td><td class="n">1</td><td>on input</td><td>commands; the station's <code>$KEY</code> and <code>$MIRROR</code> frames</td><td class="n">1280 B</td><td>—</td></tr>
+</table>
+<p>
+  The ordering follows the deadlines: the input task samples hardware and must never be late; the app
+  task applies the rules; telemetry and the display only report, and the display is allowed to be
+  late. The health task sits at the bottom <i>on purpose</i>: if any task above it hogs the CPU,
+  the health task starves too, stops feeding the watchdog, and the chip resets.
+</p>
+<h3>4.3 Shared data</h3>
+<p>Every variable shared between two contexts has exactly one protection, chosen to be the cheapest that is correct:</p>
+<table>
+  <tr><th>Data</th><th>Between</th><th>Protection, and why</th></tr>
+  <tr><td>room inputs (<code>room_in_t</code>)</td><td>input → app</td><td>a two-line critical section (<code>__disable_irq</code>). Input runs twice per app step, so edges and motion are <b>sticky</b>: they accumulate until the app takes them, and a 10 ms button press can never be lost between two app steps.</td></tr>
+  <tr><td><code>vac_run</code></td><td>app → input</td><td>one byte, one writer: a single store is atomic</td></tr>
+  <tr><td>sound request</td><td>app → input</td><td>one-slot mailbox; the flag is written last so the reader sees a complete request</td></tr>
+  <tr><td>room state</td><td>app, display, telem, shell</td><td><code>app_lock</code> mutex with priority inheritance</td></tr>
+  <tr><td>I²C1</td><td>display, shell (<code>scan</code>)</td><td><code>bus_lock</code> mutex</td></tr>
+  <tr><td>UART output</td><td>every task</td><td><code>print_lock</code>: whole lines, never interleaved</td></tr>
+  <tr><td>PIR edge count</td><td>ISR → input</td><td>one aligned 32-bit counter with one writer; the reader keeps its own copy and takes the difference — no lock needed</td></tr>
+  <tr><td>relay / LED / STEP pins</td><td>app, input</td><td>each pin set or cleared with one <code>BSRR</code> store, never <code>ODR |=</code> — two tasks on the same port cannot undo each other's pins</td></tr>
+</table>
+<h3>4.4 Two clocks</h3>
+<p>
+  <code>dt_ms</code> is real time: the app task always passes exactly 20 ms, which makes the logic
+  deterministic. The room clock advances by <code>dt_ms × speed</code> each step. Every rule (lamp
+  timeout, empty-room delay, cleaning length, AC minimum time) is in room minutes; only the buzzer
+  cadence and LED blinking use real time, so the alarm beeps every 2 real seconds at any speed. At
+  <code>speed 3600</code> one step is 72 room seconds — Section 5.4 shows why the schedule still
+  cannot be missed.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="rules">5. The room's rules</h2>
+<h3>5.1 Occupancy</h3>
+<p>
+  Each step, motion is the PIR's level <i>or</i> any rising edge the interrupt counted since the
+  last step — so a pulse shorter than one input period still counts. <code>quiet_ms</code> resets
+  to zero on motion and otherwise grows (saturating at two room days). The room is
+  <b>OCCUPIED</b> while <code>quiet_ms &lt; empty_min</code>, otherwise <b>EMPTY</b>; each change is
+  logged as an event.
+</p>
+<h3>5.2 The lamp</h3>
+<p>
+  In automatic mode the lamp is on while someone has moved within the last <code>lamp_min</code>.
+  Button A (or <code>lamp on|off</code>) sets a manual mode and counts as presence — a hand on the
+  switch means someone is there. The manual mode ends by itself once the room has been quiet for
+  <code>lamp_min</code>, so a lamp switched off by hand for a film does not stay off for the next
+  visitor, and a lamp switched on by hand in an empty room does not burn all night. The OLED shows
+  the minutes left before the lamp goes off.
+</p>
+<h3>5.3 The air</h3>
+<h4>Calibration: an MQ-2 is a relative sensor</h4>
+<p>
+  An MQ-2's datasheet has the user measure its resistance R0 in clean air and judge every later
+  reading against it. The firmware does the same: the first 0.5 s after boot (50 samples), or after
+  <code>aq cal</code>, are taken as clean air, and the <b>air index</b> is how far the reading has
+  climbed from that baseline towards the top of the ADC's range:
+</p>
+<pre>index = (raw − base) × 1000 / (1000 − base),  clamped to 0 … 1000      <span class="c">(raw and base on a 0 … 1000 scale)</span></pre>
+<p>
+  This was needed in practice: Wokwi's gas sensor reads about <b>885/1000</b> at its default
+  400 ppm, which, read directly, put the room in an alarm from the moment it booted. With the
+  baseline, 0 means "as clean as at boot".
+</p>
+<h4>Filtering in fixed point</h4>
+<p>
+  The index is smoothed by an exponential moving average with α = 1/8. The Cortex-M0+ has no FPU,
+  so the filter keeps its state multiplied by 16 (Q4 fixed point) and loses no precision:
+</p>
+<pre>s.aq_q4 += (x * 16 - s.aq_q4) / 8;          <span class="c">/* EMA, alpha 1/8, state x16 */</span>
+s.aq     = (s.aq_q4 + 8) / 16;               <span class="c">/* rounded back to an integer */</span></pre>
+<p>
+  What the OLED shows moves only in steps of 5, so a reading wobbling by one count does not resend
+  an OLED page every frame.
+</p>
+<h4>Hysteresis and minimum on/off time</h4>
+<figure>
+  <img src="img/hysteresis.svg" alt="Air index over time crossing 600 and 450, with the AC relay on between the up-crossing of 600 and the down-crossing of 450; wobbles at each line do not switch it.">
+  <figcaption><b>Figure 4.</b> The AC follows two thresholds, not one. A reading that wobbles around either line cannot make the relay chatter.</figcaption>
+</figure>
+<pre><span class="k">if</span>      (s.ac_mode == AC_FORCE_ON)   want = 1;
+<span class="k">else if</span> (s.ac_mode == AC_FORCE_OFF)  want = 0;
+<span class="k">else if</span> (s.aq_fault)                 want = 1;   <span class="c">/* fail-safe: ventilate        */</span>
+<span class="k">else if</span> (s.aq &gt;= cfg.aq_on)          want = 1;
+<span class="k">else if</span> (s.aq &lt;= cfg.aq_off)         want = 0;
+<span class="c">/* between aq_off and aq_on: keep what we have - that IS the hysteresis */</span>
+<span class="k">if</span> (want != s.ac &amp;&amp; (forced || s.ac_since_ms &gt;= cfg.ac_min_min * MIN_MS)) { <span class="c">/* switch */</span> }</pre>
+<p>
+  On top of the hysteresis, the AC is never switched sooner than <code>ac_min_min</code> (3) room
+  minutes after its last switch — real compressors need this protection. A command from the shell
+  (<code>ac on|off</code>) overrides both, deliberately.
+</p>
+<h4>Alarm and fail-safe</h4>
+<p>
+  The alarm turns on at <code>aq_alarm</code> (850) and off below 800 — it has its own 50-count
+  hysteresis. It blinks the red LED at 4 Hz and beeps 1760 Hz for 150 ms every 2 real seconds. If the
+  sensor fails, there is no air reading at all; the safe choice is to <b>ventilate</b>, so the AC is
+  forced on, the red LED is solid (distinguishing a fault from bad air), and the alarm beeps.
+  The fault clears by itself when readings return.
+</p>
+<h4>Is the air bad? One word</h4>
+<p>
+  So that nobody has to remember thresholds, the index is summarised in one word, the same
+  everywhere — on the OLED's AC line, in the station, and in the shell's <code>aq</code> and
+  <code>status</code> replies:
+</p>
+<table>
+  <tr><th>Index</th><th>Word</th><th>What the controller does</th></tr>
+  <tr><td>below 450</td><td class="ok">OK</td><td>nothing — the AC is not needed</td></tr>
+  <tr><td>450 – 599</td><td style="color:#b88a00;font-weight:700">FAIR</td><td>the AC keeps its state (hysteresis band)</td></tr>
+  <tr><td>600 – 849</td><td style="color:#e07b00;font-weight:700">BAD</td><td>the AC turns on; the station's header shows <b>AIR BAD</b></td></tr>
+  <tr><td>850 and above</td><td class="no">ALARM</td><td>AC on, red LED blinks, beep every 2 s; the header blinks <b>AIR ALARM</b></td></tr>
+  <tr><td>no reading</td><td class="no">FAULT</td><td>AC on (fail-safe), red LED solid</td></tr>
+</table>
+
+<h3>5.4 The vacuum robot</h3>
+<figure>
+  <img src="img/vacuum_fsm.svg" alt="State machine with DOCKED, WAITING, CLEANING and PAUSED, and the transitions between them.">
+  <figcaption><b>Figure 5.</b> The vacuum's state machine. The red transition is the safety rule.</figcaption>
+</figure>
+<p>
+  <b>Scheduling.</b> A naive check "is it 08:30 now?" fails in two ways: the clock may step over
+  08:30 between two steps (at speed 3600 a step is 72 room seconds), and around midnight the clock
+  wraps. The firmware instead asks whether the clock <i>passed</i> <code>clean_at</code> during this
+  step, with the wrap handled explicitly:
+</p>
+<pre>crossed = wrapped ? (at &gt; prev_tod || at &lt;= s.tod_ms)    <span class="c">/* the step crossed midnight */</span>
+                  : (at &gt; prev_tod &amp;&amp; at &lt;= s.tod_ms);</pre>
+<p>
+  <b>Waiting for an empty room.</b> At the scheduled time the robot does not start; it enters
+  WAITING (green LED blinking 1 Hz) until nobody has moved for <code>empty_min</code>. If the room
+  never empties within <code>wait_min</code>, the run is skipped and logged rather than delayed
+  indefinitely.
+</p>
+<p>
+  <b>The safety rule.</b> In CLEANING, motion moves the robot to PAUSED <i>in the same 20 ms step</i>:
+  the app's output <code>vac</code> becomes 0, the input task stops sending STEP pulses, the green LED
+  blinks fast, and a low 330 Hz tone sounds. Cleaning time does not accrue while paused. When the
+  room has been empty again for <code>empty_min</code> the robot resumes where it stopped; a run
+  that never gets back an empty room is skipped like a waiting one.
+</p>
+<p>
+  <b>Manual control.</b> Button B starts a run at once from DOCKED and cancels any run in progress.
+  <code>clean now</code> queues a run that waits for an empty room; <code>clean off</code> removes
+  the schedule; and the station's <b>SET TIME</b> window (Section 9) sends
+  <code>clean HH:MM N</code>.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="io">6. Inputs and outputs in detail</h2>
+<h3>6.1 The PIR on an interrupt</h3>
+<p>
+  The PIR is read two ways. The input task reads its level at 100 Hz, and <b>EXTI line 0</b> counts
+  every rising edge, so even a pulse shorter than 10 ms is seen. The interrupt does the minimum —
+  it counts — and the task decides:
+</p>
+<pre><span class="c">/* setup: a pin comes out of reset ANALOG, so input mode is written, never assumed */</span>
+EXTI-&gt;EXTICR[0] = (EXTI-&gt;EXTICR[0] &amp; ~0xFFu) | EXTI_PORT_B;  <span class="c">/* line 0 &lt;- port B (C0: EXTICR, not SYSCFG) */</span>
+EXTI-&gt;RTSR1 |= 1u &lt;&lt; PIR_PIN;                                 <span class="c">/* rising edge                  */</span>
+EXTI-&gt;RPR1   = 1u &lt;&lt; PIR_PIN;                                 <span class="c">/* drop anything stale          */</span>
+EXTI-&gt;IMR1  |= 1u &lt;&lt; PIR_PIN;                                 <span class="c">/* unmask: let it reach the NVIC */</span>
+NVIC_SetPriority(EXTI0_1_IRQn, 2);  NVIC_EnableIRQ(EXTI0_1_IRQn);
+
+<span class="c">/* the name IS the connection: it replaces startup.c's weak alias at link time */</span>
+<span class="k">void</span> EXTI0_1_IRQHandler(<span class="k">void</span>) {
+    <span class="k">if</span> (EXTI-&gt;RPR1 &amp; (1u &lt;&lt; PIR_PIN)) {
+        EXTI-&gt;RPR1 = 1u &lt;&lt; PIR_PIN;        <span class="c">/* write 1 to clear, or it fires forever */</span>
+        pir_edges_isr++;                    <span class="c">/* one writer: no lock needed           */</span>
+    }
+}</pre>
+<h3>6.2 Buttons and the gas sensor</h3>
+<p>
+  Buttons A and B are read every 10 ms; a button changes state only when two consecutive reads
+  agree, which rejects contact bounce shorter than 10 ms. The gas sensor is read on ADC channel 4
+  every 10 ms, scaled to 0 … 1000, calibrated and filtered (Section 5.3). The station can override
+  the air reading with keys 1–5 (indices 100, 300, 500, 700, 900) until the real sensor moves by more
+  than 100 counts, which makes every air state reproducible during a demonstration.
+</p>
+<h3>6.3 Outputs without races</h3>
+<pre><span class="k">static void</span> put(GPIO_TypeDef *port, uint32_t pin, uint8_t on) {
+    port-&gt;BSRR = on ? (1u &lt;&lt; pin) : (1u &lt;&lt; (pin + 16u));   <span class="c">/* set or reset: one store */</span>
+}</pre>
+<p>
+  The app task writes PA7 (AC) and PA9 (DIR) while the input task pulses PA8 (STEP) on the same
+  port. With <code>GPIOA-&gt;ODR |= …</code> a task preempted between its read and its write would
+  restore a stale port value and undo the other task's pin. <code>BSRR</code> sets or clears exactly
+  one bit in one store, so the race cannot happen. At boot every output is driven low
+  <i>before</i> its pin becomes an output, so no relay clicks during start-up.
+</p>
+<h3>6.4 The buzzer</h3>
+<p>TIM3 channel 1 generates a 50 % square wave: the period sets the pitch and the hardware keeps it going; software only stops it on time. Only the input task touches TIM3; the app requests sounds through the one-slot mailbox.</p>
+<table>
+  <tr><th>Event</th><th class="n">Tone</th></tr>
+  <tr><td>boot</td><td class="n">660 Hz, 60 ms</td></tr>
+  <tr><td>vacuum starts</td><td class="n">880 Hz, 120 ms</td></tr>
+  <tr><td>vacuum cancelled (button B)</td><td class="n">440 Hz, 120 ms</td></tr>
+  <tr><td>vacuum done</td><td class="n">1320 Hz, 100 ms</td></tr>
+  <tr><td>safety stop (motion)</td><td class="n">330 Hz, 250 ms</td></tr>
+  <tr><td>alarm, repeated every 2 s</td><td class="n">1760 Hz, 150 ms</td></tr>
+</table>
+<h3>6.5 The TM1637 clock: a second two-wire protocol</h3>
+<p>
+  The TM1637 looks like I²C but is not: bytes go <b>LSB first</b> and there is no address. The driver
+  bit-bangs it on PB13/PB14: START (DIO falls while CLK is high), the byte, then a ninth clock during
+  which the chip pulls DIO low to acknowledge. For that clock the driver <i>releases</i> DIO (input
+  with pull-up) — two drivers must never fight over one wire. Each update is three commands:
+  <code>0x40</code> (write, auto-increment), <code>0xC0</code> + four segment bytes, and
+  <code>0x88|7</code> (display on, full brightness). The display is only rewritten when the picture
+  changes; missing ACKs are counted and reported by <code>stats</code>. The colon blinks once a
+  <i>real</i> second whatever the room speed, as a visible sign that the firmware is alive.
+</p>
+<h3>6.6 The OLED dashboard</h3>
+<figure>
+  <img src="img/oled.svg" alt="The OLED dashboard, one row per 8-pixel page: header, lamp, AC with the air word, air bar, vacuum, progress bar, people, buttons and day.">
+  <figcaption><b>Figure 6.</b> The dashboard is laid out so that each row is exactly one 8-pixel page of the SSD1306.</figcaption>
+</figure>
+<p>
+  The SSD1306 is written in 8-pixel-tall pages of 128 bytes. The course's <code>oled_flush()</code>
+  resends every page that <code>oled_clear()</code> touched — about 1 KB, ≈ 85–95 ms at Wokwi's
+  effective ~100 kHz I²C, every frame — which is longer than the display task's 50 ms period. The
+  project therefore adds <code>oled_diff.c</code>: it keeps a 32-bit <b>FNV-1a hash</b> of each page
+  (32 bytes of RAM instead of the 1 KB a copy would cost) and sends a page only when its hash changed.
+  Because each dashboard row lives in exactly one page, a change costs one page (136 bytes) on the
+  bus; a still screen costs nothing.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="comm">7. Communication: telemetry and shell</h2>
+<h3>7.1 Frames</h3>
+<p>
+  The board speaks two kinds of line on USART2 (115 200 baud): plain text for people, and
+  <b>frames</b> for the station, <code>$BODY*CS</code>, where CS is the XOR of the body's bytes in
+  hex. A corrupted frame is dropped by the station rather than drawn.
+</p>
+<table>
+  <tr><th>Frame</th><th>Rate</th><th>Content</th></tr>
+  <tr><td><code>$ROOM</code></td><td>9 Hz</td><td>time, speed, motion, occupancy, lamp, air index, AC, alarm, vacuum state and progress, plan</td></tr>
+  <tr><td><code>$CFG</code></td><td>1 Hz</td><td>every threshold and setting, the AC mode, run / stop / switch counters</td></tr>
+  <tr><td><code>$SYS</code></td><td>1 Hz</td><td>uptime, idle ‰, context switches, I²C errors, OLED bytes, watchdog feeds</td></tr>
+  <tr><td><code>$CPU</code></td><td>1 Hz</td><td>each task's CPU share ‰, the gas sensor's raw value and its clean-air baseline</td></tr>
+  <tr><td><code>$FB</code></td><td>on request</td><td>the OLED's pixels, so the station can show the screen large</td></tr>
+  <tr><td><code>[HH:MM text]</code></td><td>on events</td><td>the event log, e.g. <code>[08:32 vacuum - STOP: motion! (safety)]</code></td></tr>
+</table>
+<p>
+  The event log is a ring of 8 entries written by the app and read by the telemetry task under the
+  same lock. If nobody reads it, the oldest entry is overwritten and counted — a log must never
+  block the logic. The longest <code>$ROOM</code>/<code>$CFG</code> body is 59 bytes (limit 80).
+</p>
+<h3>7.2 Shell commands</h3>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>status</code></td><td>everything at once</td></tr>
+  <tr><td><code>time HH:MM</code> · <code>speed N</code></td><td>set the room clock · room minutes per real minute (1 … 3600)</td></tr>
+  <tr><td><code>clean HH:MM [min]</code> · <code>clean now</code> · <code>clean off</code></td><td>daily cleaning time and length · start when empty · no plan</td></tr>
+  <tr><td><code>lamp N</code> · <code>lamp on|off|auto</code></td><td>lamp timeout · manual override</td></tr>
+  <tr><td><code>empty N</code> · <code>wait N</code></td><td>minutes without motion for "empty" · how long a run may wait</td></tr>
+  <tr><td><code>aq</code> · <code>aq ON OFF [ALARM]</code> · <code>aq cal</code></td><td>the air now and its word · thresholds (ON ≥ OFF + 20) · take this air as clean</td></tr>
+  <tr><td><code>ac auto|on|off</code> · <code>ac N</code></td><td>AC mode · minimum on/off time</td></tr>
+  <tr><td><code>sensor fail|ok</code></td><td>inject / remove an air-sensor fault</td></tr>
+  <tr><td><code>stats</code> · <code>health</code> · <code>scan</code></td><td>CPU, stacks, response times · watchdog state · I²C scan</td></tr>
+  <tr><td><code>hang &lt;task&gt;</code> · <code>spin &lt;task&gt;</code> · <code>reset</code></td><td>fault injection (block or hog a task) · reset</td></tr>
+  <tr><td><code>quiet</code> · <code>loud</code></td><td>stop / resume the frames</td></tr>
+</table>
+<p>
+  Every argument is range-checked; a bad command changes nothing and prints its usage
+  (<code>clean 25:00</code> is refused; <code>aq 500 600</code> is refused because it would remove
+  the hysteresis). The station's keys arrive as <code>$KEY,&lt;key&gt;,1|0</code> frames — real key
+  down and key up — so holding <code>s</code> holds "someone moves".
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="rel">8. Reliability: watchdog and faults</h2>
+<figure>
+  <img src="img/watchdog.svg" alt="Four tasks increment their own beat counters; the health task feeds the IWDG only if all four moved; otherwise it stops feeding and the chip resets.">
+  <figcaption><b>Figure 7.</b> The watchdog proves that every task runs, not only one.</figcaption>
+</figure>
+<p>
+  A watchdog fed from one task proves only that <i>that</i> task runs. Here every periodic task
+  increments its own counter once per loop, and the lowest-priority health task feeds the
+  independent watchdog (IWDG: LSI 32 kHz ÷ 32, reload 999 → 1000 ms) every 250 ms <b>only if every
+  counter moved</b>. Counters are used instead of a shared bitmap of "alive" bits because
+  <code>seen |= bit</code> is a read-modify-write that a preempted task could undo; a counter has
+  one writer. The watchdog is frozen while a debugger halts the core, so a breakpoint does not reset
+  the board. The reset cause is read from <code>RCC-&gt;CSR2</code> at boot and printed.
+</p>
+<p>
+  Wokwi does not model the IWDG on this board. If the chip is still running 1.5 s after the feeds
+  stopped, the health task requests a software reset through <code>SCB-&gt;AIRCR</code>. It
+  deliberately does not use CMSIS's <code>NVIC_SystemReset()</code>, whose final <code>for(;;)</code>
+  would spin forever — and starve the shell — wherever the reset request is not modelled either.
+</p>
+<h3>Faults and their defined behaviour</h3>
+<table>
+  <tr><th>Fault</th><th>Behaviour</th><th>Shown by</th></tr>
+  <tr><td>Someone moves while the robot cleans</td><td>motor stops in the same step; resumes after 10 quiet minutes</td><td>host [9]; Wokwi run (Section 10.3)</td></tr>
+  <tr><td>Air sensor fails (ADC does not start, or <code>sensor fail</code>)</td><td>AC on (fail-safe), red LED solid, beep every 2 s; recovers by itself</td><td>host [6]</td></tr>
+  <tr><td>A task hangs or spins (<code>hang display</code>, <code>spin app</code>)</td><td>watchdog not fed → reset; all relays boot OFF</td><td>host [15]</td></tr>
+  <tr><td>OLED missing</td><td>runs without it (<code>oled: no ACK</code> in the banner)</td><td>banner</td></tr>
+  <tr><td>Room never empties at cleaning time</td><td>run skipped after <code>wait_min</code>, logged</td><td>host [10]</td></tr>
+  <tr><td>Event log not read</td><td>oldest entry dropped and counted; the logic never blocks</td><td>host [13]</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="station">9. The ground station</h2>
+<p>
+  A 128×64 OLED cannot show a room. The ground station (<code>station/station.py</code>, Python
+  and Tk) connects to Wokwi's forwarded serial port and draws the room from the board's telemetry.
+  The design rule is <b>the board decides, the PC draws</b>: the station computes nothing that
+  matters, and every value it shows comes from a frame.
+</p>
+<figure>
+  <img src="img/station_wokwi_run.png" alt="The station window during a Wokwi run: the room from above, device cards, the day timeline, the event log and board health with CPU per task.">
+  <figcaption><b>Figure 8.</b> The station during a run in Wokwi (17 November 2026). Left: the room from above — daylight follows the room clock, the PIR cone flashes on motion, the robot drives its lanes. Right: one card per device, the room's day, the board's own event log, and its health (watchdog fed 4.1 times a second, idle 43 %, CPU per task). Far right: the OLED mirrored large, and the raw frames.</figcaption>
+</figure>
+<p>Clicking the picture gives it the keyboard: <code>s</code> = someone moves (hold), <code>a</code> = lamp button, <code>b</code> = vacuum button, <code>1</code>–<code>5</code> = air quality.</p>
+<h3>9.1 Is the air bad right now?</h3>
+<figure>
+  <img src="img/station_air_bad.png" alt="The station with the air index at 700: the air card's verdict reads BAD, the header shows AIR BAD, the AC card shows ON and the room is hazy.">
+  <figcaption><b>Figure 9.</b> Air index 700: the air card's verdict pill reads <b>BAD</b> and explains the action ("AC on until air ≤ 450"); the header shows <b>AIR BAD</b>; the AC is on and the room is drawn hazy. (Drawn from test frames to show the state, not from a live run.)</figcaption>
+</figure>
+<h3>9.2 Choosing when the robot cleans</h3>
+<figure>
+  <img src="img/schedule_window.png" alt="The schedule window: start time spinboxes, duration, quick buttons, a preview of the next run, and Save, Clean now, No schedule buttons.">
+  <figcaption><b>Figure 10.</b> The <b>SET TIME</b> button on the vacuum card opens this window.</figcaption>
+</figure>
+<p>
+  The window shows the room clock and the current plan, takes a start time (hour and minute, or a
+  quick button from 07:00 to 22:00, or "in 5 min") and a length, and previews the result — "next
+  run today at 11:19 for 20 min — in 5 room min = 5 real s". <b>Save schedule</b> sends the board's
+  own command, <code>clean HH:MM N</code>; <b>Clean now</b> and <b>No schedule</b> send
+  <code>clean now</code> and <code>clean off</code>. The window reports <i>board confirmed</i> only
+  when the board's next <code>$CFG</code> frame carries the new plan, and says so if no answer
+  arrives within 3 s. It validates what it can (hour 0–23, minute 0–59, length 1–600) but the board
+  checks again — the station asks, the board decides.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="test">10. Testing and results</h2>
+<h3>10.1 Strategy</h3>
+<p>Three levels, each catching what the one before cannot:</p>
+<ol>
+  <li><b>Build</b> with <code>-Wall -Wextra</code>: zero warnings. The build checks that the hex file really is Intel HEX rather than trusting the exit code.</li>
+  <li><b>Host tests</b> (<code>host/test_app.c</code>): the real <code>app.c</code>, <code>health.c</code>, <code>oled_diff.c</code> and <code>oled.c</code> compiled for the PC, driven with scripted and random inputs and a fake clock. A week of room time runs in well under a second.</li>
+  <li><b>Simulation</b> in Wokwi with the station: the platform, the timing, the peripherals.</li>
+</ol>
+<h3>10.2 Host tests — 70 checks, 0 failed</h3>
+<table>
+  <tr><th>#</th><th>Group</th><th>Checks</th><th>Key result</th></tr>
+  <tr><td>1</td><td>boot</td><td class="n">2</td><td>everything off, clock 08:00</td></tr>
+  <tr><td>2</td><td>lamp timing</td><td class="n">3</td><td>on in the same 20 ms step; off after exactly 300.0 s of quiet; an edge-only PIR pulse counts</td></tr>
+  <tr><td>3</td><td>lamp manual override</td><td class="n">7</td><td>manual OFF holds through 500 steps of motion and ends after 5 quiet min</td></tr>
+  <tr><td>4</td><td>AC hysteresis</td><td class="n">6</td><td>on after 20 ms; stays on at 500, off at 440, stays off at 590; <b>1</b> switch in 50 000 noisy steps</td></tr>
+  <tr><td>5</td><td>AC minimum time</td><td class="n">1</td><td>off only after 180 room s although the air cleared at once</td></tr>
+  <tr><td>6</td><td>sensor fault</td><td class="n">6</td><td>fault → AC on, alarm, beep in one step; red LED solid; recovers</td></tr>
+  <tr><td>7</td><td>alarm cadence</td><td class="n">2</td><td>5 beeps in 10 s</td></tr>
+  <tr><td>8</td><td>schedule</td><td class="n">5</td><td>docked at 08:29, cleaning at 08:31, docked after 20 min, ran again the next day</td></tr>
+  <tr><td>9</td><td>safety + fuzz</td><td class="n">8</td><td>paused in the same step; <b>0</b> motor-on-during-motion steps in 50 400 steps (7 room days) of random people and air; 7 runs, 1 safety stop</td></tr>
+  <tr><td>10</td><td>waiting and skipping</td><td class="n">3</td><td>waits while occupied, starts 10 min after people leave, skips after <code>wait_min</code></td></tr>
+  <tr><td>11</td><td>clock edge cases</td><td class="n">3</td><td>23:58 + 10 min = 00:08 day 1; a 00:05 plan fires after midnight; 13:37 caught at 72 s per step</td></tr>
+  <tr><td>12</td><td>shell commands</td><td class="n">8</td><td>good input applied; <code>speed 0</code>, <code>aq 500 600</code>, <code>clean 25:00</code> refused; <code>status</code> 254 B (buffer 420)</td></tr>
+  <tr><td>13</td><td>event log</td><td class="n">3</td><td>readable lines; a flood keeps the newest 8</td></tr>
+  <tr><td>14</td><td>OLED and telemetry</td><td class="n">3</td><td>2265 pixels lit; 748 B/s = 67 ms of I²C per second; longest frame body 59 B</td></tr>
+  <tr><td>15</td><td>health / watchdog logic</td><td class="n">2</td><td>4 feeds a second when all beat; a hung display detected and a reset forced at 2500 ms</td></tr>
+  <tr><td>16</td><td>air verdict word</td><td class="n">8</td><td>OK / FAIR / BAD / ALARM drawn at the OLED's right edge, even for "AC OFF* 1000"; FAULT; the <code>aq</code> reply</td></tr>
+</table>
+<h3>10.3 Observed in Wokwi</h3>
+<p>From the run in Figure 8 (17 November 2026), read from the board's own frames and event log:</p>
+<ul>
+  <li>The 08:30 cleaning run started by itself. At <b>08:32</b> motion stopped it
+    (<code>vacuum - STOP: motion! (safety)</code>); the room was logged empty at <b>08:55</b>, the
+    robot resumed in the same minute, and finished at <b>09:13</b> — 2 + 18 = 20 room minutes of
+    cleaning, exactly <code>clean_min</code>. Runs 1, safety stops 1.</li>
+  <li>The lamp followed button A (manual off 08:37, manual on 08:38) and went off by itself at 08:50.</li>
+  <li><code>$SYS</code> at 194 s: watchdog fed 774 times (≈ 4 per second, as designed), 0 I²C errors,
+    56 307 context switches, 94 792 OLED bytes (≈ 490 B/s, consistent with the host test's 748 B/s for a
+    busier room).</li>
+  <li><code>$CPU</code>: display 51.5 %, telem 4.6 %, app 0.4 %, health 0.2 %, idle 43.0 %.</li>
+  <li>The gas sensor read 885/1000 and the baseline was 885: air index 0.</li>
+</ul>
+<h3>10.4 Requirements — results</h3>
+<table>
+  <tr><th>#</th><th>Limit</th><th>Measured</th><th>Pass</th></tr>
+  <tr><td>R1</td><td>same app step</td><td>same step</td><td class="ok">✔</td></tr>
+  <tr><td>R2</td><td>≤ 500 ms</td><td>20 ms</td><td class="ok">✔</td></tr>
+  <tr><td>R3</td><td>≤ 2 switches</td><td>1</td><td class="ok">✔</td></tr>
+  <tr><td>R4</td><td>0 motor steps during motion</td><td>0 in 7 room days of random people; safety stop observed in Wokwi</td><td class="ok">✔</td></tr>
+  <tr><td>R5</td><td>within one step</td><td>300.0 s (limit 300 s, step 1.2 s)</td><td class="ok">✔</td></tr>
+  <tr><td>R6</td><td>run starts</td><td>started at speed 3600 and across midnight</td><td class="ok">✔</td></tr>
+  <tr><td>R7</td><td>≤ 25 % of bus time</td><td>6.7 % (748 B/s)</td><td class="ok">✔</td></tr>
+  <tr><td>R8</td><td>idle ≥ 50 %, stacks ≤ 75 %</td><td>idle <b>43 %</b> in Wokwi; stacks not yet read</td><td class="no">✘ in Wokwi</td></tr>
+  <tr><td>R9</td><td>≤ 40 ms</td><td>not yet measured on the board</td><td class="pend">open</td></tr>
+</table>
+<div class="note warn">
+  <b>R8, explained.</b> The display task takes half the CPU in Wokwi because the I²C driver is
+  <i>polled</i>: while a page is on the bus, the task busy-waits, so bus time is CPU time. Wokwi's
+  I²C runs at an effective ~100 kHz although 400 kHz is configured, and the host test shows a worst
+  frame of 680 bytes ≈ 61 ms — longer than the 50 ms period. Because the display task rests a full
+  period after each frame (Section 11), this cannot starve anything: the watchdog was fed throughout.
+  On silicon at 400 kHz the same traffic costs about a quarter of the time. The remedies are in
+  Section 12.
+</div>
+<h3>10.5 Memory</h3>
+<div class="kv">
+  <div><b>29 248 B</b><span>flash of 32 768 (89.3 %)</span></div>
+  <div><b>11 208 B</b><span>RAM of 12 288 (91.2 %)</span></div>
+  <div><b>5 888 B</b><span>task stacks (6 tasks)</span></div>
+  <div><b>0</b><span>compiler warnings</span></div>
+</div>
+<p>
+  RAM is dominated by the task stacks (input 160, app 224, telem 288, display 224, health 256, shell
+  320 words) and the OLED framebuffer (1 KB). A task that calls <code>printf</code> needs about
+  650 bytes for it alone, which is why telem and shell have the largest stacks. The kernel fills
+  every stack with <code>0xDEADBEEF</code>, and <code>stats</code> prints each task's high-water mark.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="problems">11. Problems found and solved</h2>
+<h3>11.1 The OLED could not keep up with its own frame rate</h3>
+<p>
+  <b>Found by the host test.</b> Counting the bytes <code>oled_flush()</code> sent showed ~1 KB per
+  frame after every <code>oled_clear()</code> — ≈ 95 ms on Wokwi's I²C against a 50 ms period. The
+  display task would never sleep, and the health task below it would starve until the watchdog reset
+  the board. <b>Fix:</b> one dashboard row per page, and <code>oled_diff.c</code> sends only pages
+  whose hash changed: 67 ms of I²C per second instead of more than 550.
+</p>
+<h3>11.2 CPU starvation in the first Wokwi run</h3>
+<p>
+  <b>Found in Wokwi.</b> The board's own <code>$SYS</code> showed idle 0 % and the watchdog fed only
+  twice since boot, while the higher tasks ran: something at priority ≥ 2 never slept, so the health
+  and shell tasks (and with them the station's keys) starved. The display task used
+  <code>os_delay_until()</code> on a fixed 50 ms grid; once a frame took longer than 50 ms, the task was
+  permanently behind schedule and never slept again. <b>Fix:</b> the display task now rests a full
+  period after every frame (<code>os_delay</code>): a slow frame makes the dashboard later, never
+  starves the tasks below it. <code>$CPU</code> was added so any hog is visible at once.
+</p>
+<h3>11.3 The room booted into an alarm</h3>
+<p>
+  <b>Found in Wokwi.</b> Wokwi's gas sensor reads ~885/1000 at its default 400 ppm, so the raw value
+  was above the alarm threshold from the first step. <b>Fix:</b> the MQ-2 calibration of
+  Section 5.3 — clean air is measured at boot, as the sensor's datasheet intends.
+</p>
+<h3>11.4 A reset that never happens</h3>
+<p>
+  CMSIS's <code>NVIC_SystemReset()</code> ends in <code>for(;;)</code>. In a simulator that ignores
+  the reset request, the health task would spin there forever at its priority, starving the shell
+  beside it. <b>Fix:</b> request the reset through <code>AIRCR</code>, wait 100 ms, and carry on if
+  nothing happened.
+</p>
+<h3>11.5 "How do I know the air is bad?"</h3>
+<p>
+  <b>Found in use.</b> The dashboard showed a number (<code>air 0</code>) whose meaning depended on
+  three thresholds nobody remembers. <b>Fix:</b> one verdict word — OK, FAIR, BAD, ALARM, FAULT —
+  computed in one place (<code>app_air_word()</code>) and shown on the OLED, in the station, in the
+  header (AIR BAD / AIR ALARM) and in the shell. Eight host checks cover it, including that the word
+  still fits on the OLED in the longest possible line.
+</p>
+<h3>11.6 Setting the cleaning time needed the serial monitor</h3>
+<p>
+  <b>Found in use.</b> Changing the schedule meant typing <code>clean 12:00 35</code> exactly.
+  <b>Fix:</b> the station's SET TIME window (Section 9.2), which previews when the next run will
+  happen and confirms against the board's own <code>$CFG</code>.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="limits">12. Limitations and future work</h2>
+<table>
+  <tr><th>Limitation</th><th>Effect</th><th>Next step</th></tr>
+  <tr><td><b>Display CPU load in Wokwi</b> (R8)</td><td>idle 43 % instead of ≥ 50 %; harmless (best-effort task) but over budget</td><td>interrupt- or DMA-driven I²C so bus time is not CPU time; or redraw at 10 Hz; measure again on silicon at 400 kHz</td></tr>
+  <tr><td><b>R9 and stack high-water marks not yet measured</b></td><td>the end-to-end motion → motor-off latency on the board is designed (≤ 30 ms) but not shown</td><td>run <code>stats</code> after 60 s of activity in Wokwi; record resp max of input + app and every stack</td></tr>
+  <tr><td><b>A single ADC timeout reads as clean air</b></td><td><code>pad_read()</code> turns a timed-out read into 0, so the fail-safe only covers an ADC that fails to start (or <code>sensor fail</code>)</td><td>in <code>lib/pad.c</code>, clear <code>adc_ok</code> when a read returns a negative value; the app already treats that as a fault</td></tr>
+  <tr><td>No IWDG model in Wokwi</td><td>the hardware reset path is untested; the software fallback was used</td><td>run on a real Nucleo-C031C6</td></tr>
+  <tr><td>Gas sensor scale in Wokwi is undocumented</td><td>whether the ppm slider can reach index 600 is uncertain</td><td>use the station's keys 1–5, or lower thresholds (<code>aq 300 200 500</code>)</td></tr>
+  <tr><td>Relay polarity chosen from documentation</td><td>if inverted, the LEDs behind the relays show the opposite</td><td>remove <code>"transistor": "pnp"</code> in <code>diagram.json</code> if so</td></tr>
+  <tr><td>Settings are lost on reset</td><td>schedule and thresholds return to defaults</td><td>store <code>room_cfg_t</code> in the last flash page with a CRC</td></tr>
+  <tr><td>One PIR, one room</td><td>a person sitting perfectly still for 10 min counts as gone</td><td>add a door sensor or mmWave presence sensor; combine with the PIR</td></tr>
+  <tr><td>The "robot" is a motor</td><td>no navigation, bumpers or dock contacts</td><td>drive a real robot vacuum through its own interface (e.g. IR or Wi-Fi) with the same start/stop rules</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="theory">13. Course theory applied</h2>
+<table>
+  <tr><th>Lesson</th><th>Where it appears in this project</th></tr>
+  <tr><td>03 Execution and concurrency</td><td>one-writer <code>volatile</code> counter for the ISR; sticky edges; <code>BSRR</code> instead of read-modify-write; health counters instead of a shared bitmap</td></tr>
+  <tr><td>04 Startup and linker script</td><td>the weak-alias vector table: defining <code>EXTI0_1_IRQHandler</code> replaces <code>Default_Handler</code> at link time</td></tr>
+  <tr><td>05 GPIO and interrupts</td><td>PIR on EXTI (EXTICR port select, RTSR1, RPR1 write-1-to-clear, NVIC priority); pull-ups and pull-downs; pins reset as analog</td></tr>
+  <tr><td>06 Time and timers</td><td>SysTick tick; TIM3 PWM buzzer; TIM14 µs profiling; STEP pulse timing</td></tr>
+  <tr><td>07 RTOS</td><td>six tasks, fixed priorities, mutexes with priority inheritance, <code>os_delay_until</code> vs <code>os_delay</code></td></tr>
+  <tr><td>08 UART and Python host</td><td>interrupt-driven UART, checksummed frames, the shell, the station's <code>$KEY</code> key-up/key-down</td></tr>
+  <tr><td>09 Sensors and buses</td><td>ADC (gas sensor), I²C (OLED), a second two-wire protocol bit-banged (TM1637)</td></tr>
+  <tr><td>10 Fixed point</td><td>Q4 exponential filter for the air index — no floats anywhere</td></tr>
+  <tr><td>11 Faults, watchdog, power</td><td>health heartbeats → IWDG; reset cause from <code>CSR2</code>; fault injection with <code>hang</code>, <code>spin</code>, <code>sensor fail</code></td></tr>
+  <tr><td>12 OLED</td><td>framebuffer, pages, the I²C cost of a frame, and the hash-based partial flush</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2 id="concl">14. Conclusion</h2>
+<p>
+  The Smart Room Controller meets its functional requirements: the lamp follows people, the air
+  conditioner follows the air without chattering and fails safe, and the vacuum robot cleans on
+  schedule, only in an empty room, and stops within one control step when anyone moves. Seven of the
+  nine measurable requirements are verified by 70 automated checks on the same source code that runs
+  on the board, and the safety rule was also seen working in the simulator. One requirement (CPU
+  headroom) is not met in the simulator, for a reason that is understood and measured, and one
+  (end-to-end latency on the board) remains to be measured.
+</p>
+<p>
+  The most useful decision was to keep the rules in a pure-C file with time passed in as an argument.
+  It made the logic testable at a speed no simulator can match — a week in under a second — and it was
+  a host test, not the simulator, that first exposed the OLED bandwidth problem. The simulator, in
+  turn, exposed what host tests cannot: the starved tasks and the miscalibrated sensor. Each level of
+  testing found faults the others could not.
+</p>
+
+<!-- ======================================================================= -->
+<h2 id="appA" class="pb">Appendix A — build and run</h2>
+<pre><span class="c">REM Windows (cmd / PowerShell), in the project folder</span>
+.\build.bat           <span class="c">FLASH 29248 B, RAM 11208 B, zero warnings -&gt; Main.elf, Main.hex, Main.bin</span>
+host\run.bat          <span class="c">70 checks, 0 failed</span>
+
+<span class="c"># Git Bash / Linux / macOS</span>
+./build.sh            <span class="c"># byte-identical Main.bin</span>
+./host/run.sh
+
+<span class="c"># the ground station, with the simulation running (uv fetches Python + pyserial)</span>
+uv run station/station.py --view smartroom</pre>
+<p>
+  The compiler (<code>arm-none-eabi-gcc</code>, built with 15.2.1) is the only dependency not in the
+  repository. <code>build.bat</code> finds it in <code>%ARM_GCC_PATH%</code>, in the SOC3050 course
+  repository cloned next to the project, or on PATH. To simulate: open the folder in VS Code with the
+  Wokwi extension and run <b>Wokwi: Start Simulator</b>; <code>simulate.bat</code> opens the
+  browser route instead.
+</p>
+<h4>Demonstration script (≈ 5 minutes)</h4>
+<table>
+  <tr><th>#</th><th>Do</th><th>See</th></tr>
+  <tr><td>1</td><td>Start the simulation</td><td>banner listing every pin; OLED dashboard; clock 08:00, colon blinking</td></tr>
+  <tr><td>2</td><td>Click the PIR → Simulate motion</td><td>lamp relay clicks, yellow LED on, <code>LAMP ON motion</code>, header OCCUPIED</td></tr>
+  <tr><td>3</td><td>Wait ~5 s</td><td>lamp off by itself</td></tr>
+  <tr><td>4</td><td>Press 4 in the station (or drag the gas slider)</td><td>air 700, <b>BAD</b>; AC relay on, blue LED; press 3: stays on (hysteresis); press 1: off after the minimum time</td></tr>
+  <tr><td>5</td><td>SET TIME → "in 5 min" → Save (or <code>clean now</code>)</td><td>board confirmed; the stepper turns, green LED, progress bar</td></tr>
+  <tr><td>6</td><td>While it cleans, hold <code>s</code></td><td>motor stops at once, green LED blinks fast, safety-stop log, low tone</td></tr>
+  <tr><td>7</td><td><code>sensor fail</code></td><td>FAULT; AC forced on, red LED solid, beeps; <code>sensor ok</code> recovers</td></tr>
+  <tr><td>8</td><td><code>hang display</code></td><td>watchdog starved; reset ~1.5 s later; relays boot off</td></tr>
+  <tr><td>9</td><td><code>stats</code></td><td>CPU per task, stack high-water marks, response times</td></tr>
+</table>
+
+<h2 id="appB" class="flow">Appendix B — files</h2>
+<table>
+  <tr><th>File</th><th>Contents</th></tr>
+  <tr><td><code>app.c</code>, <code>app.h</code></td><td>the room's rules — pure C, host-tested</td></tr>
+  <tr><td><code>Main.c</code>, <code>sys.h</code>, <code>shell.c</code></td><td>the platform: tasks, locks, calibration, watchdog policy, commands</td></tr>
+  <tr><td><code>room_io.c/.h</code></td><td>PIR (EXTI), relays, LEDs, A4988 STEP/DIR</td></tr>
+  <tr><td><code>tm1637.c/.h</code></td><td>the 7-segment clock, bit-banged</td></tr>
+  <tr><td><code>oled_diff.c/.h</code></td><td>send only OLED pages that changed</td></tr>
+  <tr><td><code>health.c/.h</code>, <code>wdog.c/.h</code>, <code>prof.c/.h</code></td><td>task heartbeats, IWDG and reset cause, µs profiling</td></tr>
+  <tr><td><code>lib/</code></td><td>course drivers: RTOS, UART, frames, I²C, OLED, ADC, buttons, buzzer, station keys, OLED mirror, C-library stubs</td></tr>
+  <tr><td><code>startup/</code>, <code>cmsis/</code></td><td>vector table and reset code, linker script; CMSIS and ST register headers</td></tr>
+  <tr><td><code>host/test_app.c</code>, <code>host/run.bat</code>, <code>host/run.sh</code></td><td>the 70 host checks</td></tr>
+  <tr><td><code>station/</code></td><td>the ground station and its smart-room view</td></tr>
+  <tr><td><code>diagram.json</code>, <code>wokwi.toml</code></td><td>the Wokwi circuit and configuration</td></tr>
+  <tr><td><code>build.bat</code>, <code>build.sh</code>, <code>simulate.bat</code></td><td>build and simulate</td></tr>
+</table>
+
+<h2 id="appC" class="flow">Appendix C — frame formats</h2>
+<pre>$ROOM,&lt;real ms&gt;,&lt;room s of day&gt;,&lt;speed&gt;,&lt;motion&gt;,&lt;occupied&gt;,&lt;quiet s&gt;,&lt;lamp&gt;,&lt;lamp mode&gt;,
+      &lt;air&gt;,&lt;ac&gt;,&lt;alarm&gt;,&lt;vac state&gt;,&lt;cleaned s&gt;,&lt;run s&gt;,&lt;clean at&gt;*CS
+$CFG,&lt;lamp min&gt;,&lt;empty min&gt;,&lt;clean at&gt;,&lt;clean min&gt;,&lt;wait min&gt;,&lt;aq on&gt;,&lt;aq off&gt;,&lt;aq alarm&gt;,
+     &lt;ac min&gt;,&lt;ac mode&gt;,&lt;runs&gt;,&lt;stops&gt;,&lt;ac switches&gt;*CS
+$SYS,&lt;ms&gt;,&lt;idle per mille&gt;,&lt;switches&gt;,&lt;i2c errors&gt;,&lt;oled bytes&gt;,&lt;feeds&gt;*CS
+$CPU,&lt;per mille: input app telem display health shell idle&gt;,&lt;gas raw&gt;,&lt;gas baseline&gt;*CS
+$KEY,&lt;key&gt;,&lt;1 down | 0 up&gt;*CS          <span class="c">station -&gt; board</span>
+$MIRROR,&lt;1 | 0&gt;*CS                      <span class="c">station -&gt; board: send the OLED as $FB</span>
+
+vac state: 0 DOCKED, 1 WAITING, 2 CLEANING, 3 PAUSED     lamp mode: 0 auto, 1 manual on, 2 manual off
+ac mode:   0 auto, 1 forced on, 2 forced off             CS: XOR of the body's bytes, two hex digits</pre>
+<p>Example from the run in Figure 8: <code>$CPU,0,4,46,515,2,0,430,885,885*68</code> — display 51.5 %, idle 43.0 %, gas sensor 885 against a baseline of 885.</p>
+
+</main>
+</body>
+</html>

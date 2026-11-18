@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52606d"/>
+    </marker>
+  </defs>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .h{font-size:15px;font-weight:700}
+    .b{font-size:13px}
+    .s{font-size:12px;fill:#52606d}
+    .m{font-family:Consolas,'Courier New',monospace;font-size:12.5px}
+  </style>
+  <rect width="960" height="470" fill="#ffffff"/>
+
+  <!-- PC -->
+  <rect x="20" y="16" width="720" height="60" rx="10" fill="#f3eefc" stroke="#7b4fd0"/>
+  <text class="h" x="36" y="40">GROUND STATION (PC)</text>
+  <text class="b" x="36" y="62">station/station.py + views/l19_smart_room.py — draws the room, sends keys and commands</text>
+  <path d="M380,76 V104" stroke="#52606d" stroke-width="1.6" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="s" x="392" y="96">UART frames, 115 200 baud</text>
+
+  <!-- application -->
+  <rect x="20" y="106" width="720" height="84" rx="10" fill="#e8f6ee" stroke="#1f9d55" stroke-width="2"/>
+  <text class="h" x="36" y="130">APPLICATION — app.c / app.h</text>
+  <text class="b" x="36" y="152">the room's rules: lamp · AC + alarm · vacuum schedule and safety · room clock · OLED dashboard</text>
+  <text class="b" x="36" y="174">· telemetry body · event log · shell commands.  <tspan font-weight="700">No registers, no RTOS, no floats; time only from dt_ms.</tspan></text>
+
+  <!-- platform -->
+  <rect x="20" y="202" width="720" height="70" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+  <text class="h" x="36" y="226">PLATFORM — Main.c · shell.c · sys.h</text>
+  <text class="b" x="36" y="250">6 tasks and their rates · locks · the air-sensor calibration · watchdog policy · shell</text>
+
+  <!-- drivers -->
+  <rect x="20" y="284" width="720" height="84" rx="10" fill="#f1f5f9" stroke="#61707e"/>
+  <text class="h" x="36" y="308">DRIVERS</text>
+  <text class="m" x="36" y="330">project: room_io.c  tm1637.c  oled_diff.c  wdog.c  prof.c  health.c</text>
+  <text class="m" x="36" y="352">lib/:    os  uart  proto  i2c  oled  adc  pad  beep  kbd  keys  mirror  retarget</text>
+
+  <!-- hardware -->
+  <rect x="20" y="380" width="720" height="70" rx="10" fill="#fdf0f0" stroke="#d64545"/>
+  <text class="h" x="36" y="404">HARDWARE — STM32C031C6</text>
+  <text class="b" x="36" y="428">registers through CMSIS headers (no HAL) · startup/startup.c vector table · startup/link.ld</text>
+
+  <!-- host test bracket -->
+  <path d="M752,106 H770 V352 H752" fill="none" stroke="#1f9d55" stroke-width="2"/>
+  <rect x="784" y="170" width="160" height="128" rx="10" fill="#e8f6ee" stroke="#1f9d55" stroke-dasharray="5 4"/>
+  <text class="h" x="798" y="196">Also on the PC</text>
+  <text class="b" x="798" y="220">host/test_app.c</text>
+  <text class="b" x="798" y="240">compiles app.c,</text>
+  <text class="b" x="798" y="260">health.c, oled_diff.c</text>
+  <text class="b" x="798" y="280">and oled.c: 70 checks</text>
+</svg>

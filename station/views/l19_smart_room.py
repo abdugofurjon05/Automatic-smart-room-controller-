@@ -26,6 +26,17 @@ last minute, the board's own event log and its health (CPU per task).
 Keys (click the picture first): s = someone moves (hold), a = lamp button,
 b = vacuum button, 1..5 = the air (overrides the gas sensor), ? = key list.
 
+Is the air bad?  The AIR QUALITY card says it in one word, the same word the
+board's OLED shows: OK (below the AC's off threshold), FAIR (between the two:
+the AC keeps what it has), BAD (the AC turns on), ALARM (red LED, beeps), or
+SENSOR FAULT.  BAD and ALARM also light a pill in the header.
+
+When does the robot clean?  The SET TIME button on the vacuum card opens a
+small window: pick the start time and the length, press Save, and the station
+sends the board's own shell command (`clean HH:MM N`, `clean now`,
+`clean off`).  The window says "board confirmed" only when the board's next
+$CFG frame carries the new plan - the board decides, the station asks.
+
 A Tk canvas has neither clipping nor transparency, so: the room is drawn
 inside-out (contents, then walls and a background frame on top), and
 "light" and "haze" are colour arithmetic - every colour in the room passes
@@ -34,6 +45,7 @@ through shade(), which mixes it towards night, smoke or lamplight.
 
 import math
 import time
+import tkinter as tk
 from collections import deque
 
 from .base import View, num
@@ -129,6 +141,15 @@ class SmartRoom(View):
         self.last_vac_pos = None
         self._bubbles = []                           # drawn last, over the room
         self._cw = 200
+        # Clickable areas on the canvas, rebuilt every frame: name -> (x0, y0, x1, y1).
+        # The canvas is cleared 30 times a second, so clicks are matched by
+        # position rather than bound to items that live for one frame.
+        self._buttons = {}
+        self._hover = None
+        self._dlg = None                             # the schedule window, when open
+        self.sent = None                             # what the station last asked the board
+        canvas.bind("<Button-1>", self._click, add="+")
+        canvas.bind("<Motion>", self._motion, add="+")
 
     # ---- frames ---------------------------------------------------------------
     def frame(self, name, f, t):
@@ -182,11 +203,72 @@ class SmartRoom(View):
     def _cfg(self, key, default):
         return self.cfg[key] if self.cfg else default
 
+    def air_verdict(self, air):
+        """(word, colour, what it means) - the board's own words (app_air_word)."""
+        off_t, on_t, al = self._cfg("off", 450), self._cfg("on", 600), self._cfg("alarm", 850)
+        if air < 0:
+            return "SENSOR FAULT", BAD, "no reading: AC on (fail-safe)"
+        if air < off_t:
+            return "OK", GOOD, "clean - AC not needed"
+        if air < on_t:
+            return "FAIR", WARN, f"AC turns on at {on_t}"
+        if air < al:
+            return "BAD", HOT, f"AC on until air <= {off_t}"
+        return "ALARM", BAD, "alarm: red LED + beeps"
+
+    # ---- clicks ---------------------------------------------------------------
+    def _hit(self, x, y):
+        for name, (x0, y0, x1, y1) in self._buttons.items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return name
+        return None
+
+    def _motion(self, e):
+        hit = self._hit(e.x, e.y)
+        if hit != self._hover:
+            self._hover = hit
+            self.c.configure(cursor="hand2" if hit else "")
+
+    def _click(self, e):
+        if self._hit(e.x, e.y) == "vac_set":
+            self.open_schedule()
+
+    def open_schedule(self):
+        if self._dlg is not None and self._dlg.alive():
+            self._dlg.t.lift()
+            self._dlg.t.focus_force()
+            return
+        self._dlg = ScheduleDialog(self)
+
+    def send(self, line, kind, expect=None):
+        """A shell command to the board; `expect` is what confirms it."""
+        self.station.send_line(line)
+        say = getattr(self.station, "_say", None)
+        if say:
+            say("me", f"> {line}")
+        self.sent = {"line": line, "kind": kind, "expect": expect, "t": time.monotonic(), "ok": False}
+
+    def sent_state(self):
+        """'' (nothing pending), 'wait', 'ok' or 'lost' for the last command sent."""
+        s = self.sent
+        if not s:
+            return ""
+        if not s["ok"]:
+            exp = s["expect"]
+            if exp and self.cfg and all(self.cfg.get(k) == v for k, v in exp.items()):
+                s["ok"] = True
+            elif s["kind"] == "now" and self.room and self.room["vac"] in (1, 2):
+                s["ok"] = True
+        if s["ok"]:
+            return "ok"
+        return "wait" if time.monotonic() - s["t"] < 3.0 else "lost"
+
     # ---- the frame ------------------------------------------------------------
     def draw(self):
         c, w, h = self.c, self.w, self.h
         c.delete("all")
         c.configure(bg=BG)
+        self._buttons = {}
         if self.room is None:
             c.create_text(w / 2, h / 2 - 20, fill=FG, font=self.fnt(20, True), text="SMART ROOM")
             c.create_text(w / 2, h / 2 + 16, fill=DIM, font=self.fnt(12),
@@ -254,9 +336,13 @@ class SmartRoom(View):
         rrect(c, px0, y + h / 2 - 17, px1, y + h / 2 + 17, 17, fill=CARD, outline=col, width=2)
         c.create_oval(px0 + 16, y + h / 2 - 5, px0 + 26, y + h / 2 + 5, fill=col, outline="")
         c.create_text((px0 + px1) / 2 + 10, y + h / 2, fill=col, font=self.fnt(13, True), text=txt)
-        if r["alarm"] and int(now * 2) % 2:
-            rrect(c, px0 - 150, y + h / 2 - 17, px0 - 12, y + h / 2 + 17, 17, fill=BAD, outline="")
-            c.create_text(px0 - 81, y + h / 2, fill="#ffffff", font=self.fnt(12, True), text="AIR ALARM")
+        if r["alarm"]:
+            if int(now * 2) % 2:
+                rrect(c, px0 - 150, y + h / 2 - 17, px0 - 12, y + h / 2 + 17, 17, fill=BAD, outline="")
+                c.create_text(px0 - 81, y + h / 2, fill="#ffffff", font=self.fnt(12, True), text="AIR ALARM")
+        elif r["air"] >= self._cfg("on", 600):          # bad, not yet dangerous: steady
+            rrect(c, px0 - 150, y + h / 2 - 17, px0 - 12, y + h / 2 + 17, 17, fill=HOT, outline="")
+            c.create_text(px0 - 81, y + h / 2, fill="#10151b", font=self.fnt(12, True), text="AIR BAD")
         if now - self.room_t > 1.5:
             c.create_text(px0 - 170, y + h / 2, anchor="e", fill=BAD, font=self.fnt(10),
                           text=f"no data for {now - self.room_t:.0f} s - simulation paused?")
@@ -756,13 +842,23 @@ class SmartRoom(View):
         _, done = self._est(now)
         col = VAC_COLS[vac]
         self._pill(cx - 14, cy + 18, VAC_NAMES[vac], col if vac else FAINT, "#10151b" if vac else FG, size=13)
-        # robot icon
-        rx, ry, rr = x + w - 34, y + 34, 15
-        c.create_oval(rx - rr, ry - rr, rx + rr, ry + rr, fill="#2f3640", outline="#59636f", width=2)
-        c.create_oval(rx - 5, ry - 5, rx + 5, ry + 5, fill=col, outline="")
+        # the SET TIME button, right of the state pill: opens the schedule window
+        hover = self._hover == "vac_set"
+        t = c.create_text(x + w - 26, cy + 18, anchor="e", text="SET TIME", font=self.fnt(10, True),
+                          fill="#10151b" if hover else VAC_C)
+        b = c.bbox(t)
+        bx0, by0, bx1, by1 = b[0] - 12, b[1] - 5, b[2] + 12, b[3] + 5
+        rrect(c, bx0, by0, bx1, by1, 9, fill=VAC_C if hover else CARD_HI, outline=VAC_C, width=2)
+        c.tag_raise(t)
+        self._buttons["vac_set"] = (bx0, by0, bx1, by1)
         at = int(self._cfg("at", r["at"]))
         plan = "no plan" if at < 0 else f"plan {hhmm(at)} for {self._cfg('clean', r['len'] // 60)} min"
         ty = self._say(cx, cy + 42, f"{plan}  -  runs {self._cfg('runs', 0)}, safety stops {self._cfg('stops', 0)}", FG)
+        st = self.sent_state()
+        if st == "wait":
+            ty = self._say(cx, ty, f"sent \"{self.sent['line']}\" - waiting for the board ...", WARN)
+        elif st == "lost" and time.monotonic() - self.sent["t"] < 10:
+            ty = self._say(cx, ty, f"\"{self.sent['line']}\": no answer - is the simulation running?", BAD)
         frac = clamp(done / r["len"]) if r["len"] else 0
         if vac in (2, 3) or 0 < frac < 1:
             self._say(cx, ty, f"cleaned {done / 60:.0f} of {r['len'] / 60:.0f} min ({frac * 100:.0f} %)")
@@ -773,10 +869,18 @@ class SmartRoom(View):
     def _air_card(self, x, y, w, h, now):
         c, r = self.c, self.room
         self._card(x, y, w, h, "air quality  (MQ-2)")
+        word, wcol, meaning = self.air_verdict(r["air"])
+        if word in ("ALARM", "SENSOR FAULT") and int(now * 2) % 2 == 0:
+            wcol = mix(wcol, CARD, 0.45)                # these two blink
+        # the verdict, top right, in the board's own word
+        t = c.create_text(x + w - 26, y + 22, anchor="e", text=word, fill="#10151b", font=self.fnt(12, True))
+        b = c.bbox(t)
+        rrect(c, b[0] - 12, b[1] - 3, b[2] + 12, b[3] + 3, (b[3] - b[1]) / 2 + 3, fill=wcol, outline="")
+        c.tag_raise(t)
         air = max(0, r["air"])
         off_t, on_t, al = self._cfg("off", 450), self._cfg("on", 600), self._cfg("alarm", 850)
-        gx, gy = x + w / 2, y + h * 0.72
-        gr = min(w * 0.36, h * 0.48)
+        gx, gy = x + w / 2, y + h * 0.74
+        gr = min(w * 0.34, h * 0.44)
         zones = ((0, off_t, GOOD), (off_t, on_t, WARN), (on_t, al, HOT), (al, 1000, BAD))
         for a, b, col in zones:
             c.create_arc(gx - gr, gy - gr, gx + gr, gy + gr, start=180 - b * 0.18, extent=(b - a) * 0.18,
@@ -784,10 +888,10 @@ class SmartRoom(View):
         ang = math.pi - clamp(air / 1000.0) * math.pi
         c.create_line(gx, gy, gx + math.cos(ang) * gr * 0.82, gy - math.sin(ang) * gr * 0.82, fill=FG, width=3)
         c.create_oval(gx - 5, gy - 5, gx + 5, gy + 5, fill=FG, outline="")
-        word, col = ("clean", GOOD) if air < off_t else ("fair", WARN) if air < on_t else \
-                    ("poor", HOT) if air < al else ("DANGEROUS", BAD)
-        c.create_text(gx, gy - gr * 0.38, fill=col, font=self.fnt(17, True), text=f"{air}")
-        c.create_text(gx, gy + 12, fill=col, font=self.fnt(9, True), text=word)
+        col = self.air_verdict(r["air"])[1]
+        c.create_text(gx, gy - gr * 0.38, fill=col, font=self.fnt(17, True),
+                      text="--" if r["air"] < 0 else f"{air}")
+        c.create_text(gx, gy + 12, fill=col, font=self.fnt(8, True), text=meaning)
         if self.cpu and len(self.cpu) >= 9:
             raw, base = self.cpu[-2], self.cpu[-1]
             c.create_text(x + w / 2, y + h - 8, anchor="s", fill=DIM, font=self.fnt(8),
@@ -896,3 +1000,208 @@ class SmartRoom(View):
                 ty += line * 0.78
         else:
             c.create_text(cx, ty, anchor="nw", fill=FAINT, font=self.fnt(8), text="CPU per task: waiting for $CPU")
+
+
+# ---- the schedule window ------------------------------------------------------------------
+DFONT = ("Consolas", 11)
+DFONT_B = ("Consolas", 11, "bold")
+DFONT_T = ("Consolas", 14, "bold")
+FIELD = "#0b0e11"
+PRESETS = ("07:00", "09:00", "12:00", "15:00", "18:00", "22:00")
+
+
+class ScheduleDialog:
+    """When does the vacuum robot clean?  Pick a time and a length, Save.
+
+    The window only ASKS: it sends the board's shell commands and shows
+    "board confirmed" when the board's $CFG carries the new plan.  The board
+    checks the numbers itself (clean 25:00 is refused there, not here)."""
+
+    def __init__(self, view):
+        self.v = view
+        root = view.c.winfo_toplevel()
+        t = self.t = tk.Toplevel(root)
+        t.title("Vacuum robot - cleaning schedule")
+        t.configure(bg=CARD, padx=18, pady=14)
+        t.transient(root)
+        t.resizable(False, False)
+        t.protocol("WM_DELETE_WINDOW", self.close)
+        t.bind("<Escape>", lambda e: self.close())
+        t.bind("<Return>", lambda e: self.save())
+
+        cfg = view.cfg or {}
+        at = cfg.get("at", -1)
+        if at is None or at < 0:                       # no plan yet: suggest half an hour from now
+            tod = view._est(time.monotonic())[0] if view.room else 8 * 3600
+            at = (int(tod // 60) + 30) // 5 * 5 % 1440
+        self.hh = tk.StringVar(value=f"{at // 60:02d}")
+        self.mm = tk.StringVar(value=f"{at % 60:02d}")
+        self.dur = tk.StringVar(value=str(cfg.get("clean", 20)))
+        self.mine = None                               # the command THIS window sent
+        for var in (self.hh, self.mm, self.dur):       # editing again: the old answer no longer applies
+            var.trace_add("write", lambda *_: setattr(self, "mine", None))
+
+        def label(parent, text, fg=FG, font=DFONT, **kw):
+            return tk.Label(parent, text=text, bg=CARD, fg=fg, font=font, anchor="w", justify="left", **kw)
+
+        def spin(parent, var, lo, hi, width, fmt):
+            return tk.Spinbox(parent, from_=lo, to=hi, wrap=True, width=width, format=fmt, textvariable=var,
+                              font=DFONT_T, justify="center", bg=FIELD, fg=FG, buttonbackground=CARD_HI,
+                              insertbackground=FG, relief="flat", highlightthickness=1,
+                              highlightbackground=EDGE, highlightcolor=VAC_C)
+
+        def button(parent, text, cmd, bg=CARD_HI, fg=FG):
+            return tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=VAC_C,
+                             activeforeground="#10151b", font=DFONT_B, relief="flat", padx=12, pady=4,
+                             cursor="hand2", bd=0)
+
+        label(t, "VACUUM ROBOT - CLEANING SCHEDULE", VAC_C, DFONT_T).pack(fill="x")
+        self.now_lbl = label(t, "", DIM)
+        self.now_lbl.pack(fill="x", pady=(2, 0))
+        self.cur_lbl = label(t, "", FG)
+        self.cur_lbl.pack(fill="x", pady=(0, 10))
+
+        row = tk.Frame(t, bg=CARD)
+        row.pack(fill="x", pady=4)
+        label(row, "start every day at   ").pack(side="left")
+        spin(row, self.hh, 0, 23, 3, "%02.0f").pack(side="left")
+        label(row, " : ", FG, DFONT_T).pack(side="left")
+        spin(row, self.mm, 0, 59, 3, "%02.0f").pack(side="left")
+
+        row = tk.Frame(t, bg=CARD)
+        row.pack(fill="x", pady=4)
+        label(row, "clean for            ").pack(side="left")
+        spin(row, self.dur, 1, 600, 4, "%.0f").pack(side="left")
+        label(row, "  minutes (room time)", DIM).pack(side="left")
+
+        row = tk.Frame(t, bg=CARD)
+        row.pack(fill="x", pady=(8, 2))
+        label(row, "quick:  ", DIM).pack(side="left")
+        for p in PRESETS:
+            button(row, p, lambda p=p: self.preset(p)).pack(side="left", padx=2)
+        button(row, "in 5 min", self.soon).pack(side="left", padx=(8, 0))
+
+        self.preview = label(t, "", FG)
+        self.preview.pack(fill="x", pady=(10, 2))
+        label(t, f"The robot starts only once the room has been empty {cfg.get('empty', 10)} min,\n"
+                 f"and any motion stops it at once (the safety rule).", DIM).pack(fill="x")
+
+        row = tk.Frame(t, bg=CARD)
+        row.pack(fill="x", pady=(14, 4))
+        button(row, "SAVE SCHEDULE", self.save, VAC_C, "#10151b").pack(side="left")
+        button(row, "Clean now", self.now).pack(side="left", padx=(8, 0))
+        button(row, "No schedule", self.off).pack(side="left", padx=(8, 0))
+        button(row, "Close", self.close).pack(side="right")
+
+        self.status = label(t, "", DIM)
+        self.status.pack(fill="x", pady=(6, 0))
+
+        # over the station window, not wherever the window manager likes
+        t.update_idletasks()
+        x = root.winfo_rootx() + (root.winfo_width() - t.winfo_reqwidth()) // 2
+        y = root.winfo_rooty() + (root.winfo_height() - t.winfo_reqheight()) // 3
+        t.geometry(f"+{max(0, x)}+{max(0, y)}")
+        t.focus_force()
+        self.tick()
+
+    def alive(self):
+        try:
+            return bool(self.t.winfo_exists())
+        except tk.TclError:
+            return False
+
+    # ---- what was typed ---------------------------------------------------------
+    def read(self):
+        """(start minute of the day, minutes) or an error text."""
+        try:
+            h, m, d = int(self.hh.get()), int(self.mm.get()), int(self.dur.get())
+        except ValueError:
+            return "type numbers: hour 0-23, minute 0-59, length 1-600"
+        if not (0 <= h <= 23 and 0 <= m <= 59):
+            return "the time must be 00:00 .. 23:59"
+        if not 1 <= d <= 600:
+            return "the length must be 1 .. 600 minutes"
+        return h * 60 + m, d
+
+    def preset(self, text):
+        h, m = text.split(":")
+        self.hh.set(h)
+        self.mm.set(m)
+
+    def soon(self):
+        tod = self.v._est(time.monotonic())[0] if self.v.room else 0
+        at = (int(tod // 60) + 5) % 1440
+        self.hh.set(f"{at // 60:02d}")
+        self.mm.set(f"{at % 60:02d}")
+
+    # ---- the three commands -----------------------------------------------------
+    def save(self):
+        got = self.read()
+        if isinstance(got, str):
+            self.status.config(text=got, fg=BAD)
+            return
+        at, d = got
+        self.v.send(f"clean {hhmm(at)} {d}", "save", {"at": at, "clean": d})
+        self.mine = self.v.sent
+
+    def now(self):
+        self.v.send("clean now", "now")
+        self.mine = self.v.sent
+
+    def off(self):
+        self.v.send("clean off", "off", {"at": -1})
+        self.mine = self.v.sent
+
+    def close(self):
+        if self.alive():
+            self.t.destroy()
+        self.v._dlg = None
+        try:
+            self.v.c.focus_set()                      # keys go to the board again
+        except tk.TclError:
+            pass
+
+    # ---- four times a second: the clock, the plan, the answer ---------------------
+    def tick(self):
+        if not self.alive():
+            return
+        v = self.v
+        if v.room:
+            tod, _ = v._est(time.monotonic())
+            speed = max(1, int(v.room["speed"]))
+            self.now_lbl.config(text=f"room clock now {hhmm(tod // 60)}   (x{speed}: 1 real s = {speed / 60:g} room min)")
+        else:
+            tod, speed = None, 60
+            self.now_lbl.config(text="no data from the board yet - start the simulation")
+        at = v._cfg("at", -1)
+        if at is None or at < 0:
+            self.cur_lbl.config(text="now: no schedule - the robot only cleans when asked")
+        else:
+            self.cur_lbl.config(text=f"now: every day at {hhmm(at)} for {v._cfg('clean', 20)} min")
+
+        got = self.read()
+        if isinstance(got, str):
+            self.preview.config(text=got, fg=BAD)
+        elif tod is None:
+            self.preview.config(text=f"new plan: every day at {hhmm(got[0])} for {got[1]} min", fg=FG)
+        else:
+            new_at, d = got
+            wait = (new_at * 60 - tod) % 86400            # room seconds until the next start
+            when = "today" if new_at * 60 > tod else "tomorrow"
+            self.preview.config(fg=FG, text=(f"next run {when} at {hhmm(new_at)} for {d} min  -  in "
+                                             f"{wait / 60:.0f} room min = {wait / speed:.0f} real s"))
+
+        st = v.sent_state() if self.mine is not None and self.mine is v.sent else ""
+        s = v.sent
+        if st == "":
+            self.status.config(text="pick a time, then SAVE SCHEDULE  (Enter saves, Esc closes)", fg=DIM)
+        elif st == "wait":
+            self.status.config(text=f"sent \"{s['line']}\" - waiting for the board ...", fg=WARN)
+        elif st == "ok":
+            done = {"save": "board confirmed: the new schedule is set",
+                    "now": "board confirmed: the robot waits for an empty room, then cleans",
+                    "off": "board confirmed: no schedule"}[s["kind"]]
+            self.status.config(text=f"{done}  (\"{s['line']}\")", fg=GOOD)
+        elif st == "lost":
+            self.status.config(text=f"\"{s['line']}\": no answer from the board - is the simulation running?", fg=BAD)
+        self.t.after(250, self.tick)

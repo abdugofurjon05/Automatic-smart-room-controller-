@@ -3,7 +3,7 @@ REM ============================================================================
 REM  Smart_Room_Controller\host - compile the pure-C half with the PC's
 REM  compiler and run the tests.  Exit code 0 = every check passed.
 REM
-REM  The SAME app.c and health.c the board runs, plus _lib\oled.c's drawing.
+REM  The SAME app.c and health.c the board runs, plus lib\oled.c's drawing.
 REM  No stm32c031xx.h anywhere: if app.c ever includes it, this build fails -
 REM  which is the point.
 REM
@@ -12,8 +12,8 @@ REM  fetched by uv on first use (no install, nothing added to PATH).
 REM ============================================================================
 setlocal
 cd /d "%~dp0"
-set SRC=test_app.c ..\app.c ..\health.c ..\oled_diff.c ..\..\_lib\oled.c
-set FLAGS=-std=c11 -O2 -Wall -Wextra -I.. -I..\..\_lib
+set SRC=test_app.c ..\app.c ..\health.c ..\oled_diff.c ..\lib\oled.c
+set FLAGS=-std=c11 -O2 -Wall -Wextra -I.. -I..\lib
 
 where gcc >nul 2>nul
 if not errorlevel 1 (

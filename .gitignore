@@ -10,3 +10,7 @@ host/*.exe
 host/*.pdb
 host/*.ilk
 host/*.obj
+host/test_app
+# Python
+__pycache__/
+.venv/

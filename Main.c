@@ -492,7 +492,7 @@ int main(void)
     printf("  room     : clock 08:00, x60 (1 real s = 1 room min), vacuum plan 08:30 for 20 min\n");
     printf("  shell    : status  time HH:MM  speed N  clean HH:MM [min]  lamp ..  aq ..  ac ..  help\n");
     printf("  try      : click the PIR -> Simulate motion; drag the gas sensor's ppm slider\n");
-    printf("  station  : uv run tools/station/station.py --view smartroom\n");
+    printf("  station  : uv run station/station.py --view smartroom\n");
     printf("%s\n", KEYS_HELP);
     kbd_init(&kbd);
     beep(660, 60, 0);

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 900 310" width="900" height="310">
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .l{font-size:12.5px}
+    .p{font-size:12px;font-weight:700;fill:#2f6fdf}
+    .o{font-family:Consolas,'Courier New',monospace;font-size:22px;fill:#7fe3ff}
+    .d{font-family:Consolas,'Courier New',monospace;font-size:22px;fill:#06222b;font-weight:700}
+  </style>
+  <rect width="900" height="310" fill="#ffffff"/>
+  <!-- labels -->
+  <g>
+    <text class="p" x="20" y="58">page 0</text><text class="l" x="78" y="58">header: clock, speed, EMPTY / OCCUPIED</text>
+    <text class="p" x="20" y="86">page 1</text><text class="l" x="78" y="86">lamp: ON/OFF, manual, minutes left</text>
+    <text class="p" x="20" y="114">page 2</text><text class="l" x="78" y="114">AC state, air index, and its word</text>
+    <text class="p" x="20" y="142">page 3</text><text class="l" x="78" y="142">air bar with ticks at 450 and 600</text>
+    <text class="p" x="20" y="170">page 4</text><text class="l" x="78" y="170">vacuum: state, progress, or plan</text>
+    <text class="p" x="20" y="198">page 5</text><text class="l" x="78" y="198">cleaning progress bar</text>
+    <text class="p" x="20" y="226">page 6</text><text class="l" x="78" y="226">people: MOTION, or minutes of quiet</text>
+    <text class="p" x="20" y="254">page 7</text><text class="l" x="78" y="254">what the buttons do, and the day</text>
+  </g>
+  <!-- the panel: 128 x 64 drawn x3.5, one page = 8 rows = 28 px -->
+  <rect x="408" y="28" width="472" height="248" rx="8" fill="#000000" stroke="#61707e" stroke-width="3"/>
+  <g>
+    <!-- page 0 -->
+    <rect x="420" y="40" width="448" height="28" fill="#7fe3ff"/>
+    <text class="d" x="427" y="62" textLength="105" lengthAdjust="spacingAndGlyphs">08:43</text>
+    <text class="d" x="553" y="62" textLength="63" lengthAdjust="spacingAndGlyphs">x60</text>
+    <text class="d" x="756" y="62" textLength="105" lengthAdjust="spacingAndGlyphs">EMPTY</text>
+    <!-- page 1 -->
+    <circle cx="434" cy="81" r="10" fill="none" stroke="#7fe3ff" stroke-width="3"/>
+    <text class="o" x="458.5" y="90" textLength="273" lengthAdjust="spacingAndGlyphs">LAMP OFF auto</text>
+    <!-- page 2 -->
+    <text class="o" x="423" y="118" textLength="21" lengthAdjust="spacingAndGlyphs">*</text>
+    <text class="o" x="458.5" y="118" textLength="294" lengthAdjust="spacingAndGlyphs">AC ON  air 720</text>
+    <text class="o" x="805" y="118" textLength="63" lengthAdjust="spacingAndGlyphs">BAD</text>
+    <!-- page 3 -->
+    <rect x="458.5" y="127.5" width="406" height="21" fill="none" stroke="#7fe3ff" stroke-width="3"/>
+    <rect x="462" y="131" width="290" height="14" fill="#7fe3ff"/>
+    <line x1="639.6" y1="124" x2="639.6" y2="152" stroke="#000" stroke-width="3.5"/>
+    <line x1="700" y1="124" x2="700" y2="152" stroke="#000" stroke-width="3.5"/>
+    <line x1="639.6" y1="124" x2="639.6" y2="131" stroke="#7fe3ff" stroke-width="3.5"/>
+    <line x1="700" y1="124" x2="700" y2="131" stroke="#7fe3ff" stroke-width="3.5"/>
+    <line x1="639.6" y1="145" x2="639.6" y2="152" stroke="#7fe3ff" stroke-width="3.5"/>
+    <line x1="700" y1="145" x2="700" y2="152" stroke="#7fe3ff" stroke-width="3.5"/>
+    <!-- page 4 -->
+    <circle cx="434" cy="166" r="11" fill="none" stroke="#7fe3ff" stroke-width="3"/>
+    <circle cx="434" cy="166" r="4" fill="#7fe3ff"/>
+    <text class="o" x="458.5" y="174" textLength="315" lengthAdjust="spacingAndGlyphs">VAC CLEAN 3/20m</text>
+    <!-- page 5 -->
+    <rect x="458.5" y="183.5" width="406" height="17.5" fill="none" stroke="#7fe3ff" stroke-width="3"/>
+    <rect x="462" y="187" width="60" height="10.5" fill="#7fe3ff"/>
+    <!-- page 6 -->
+    <text class="o" x="458.5" y="230" textLength="189" lengthAdjust="spacingAndGlyphs">quiet 13m</text>
+    <!-- page 7 -->
+    <text class="o" x="423" y="258" textLength="420" lengthAdjust="spacingAndGlyphs">A lamp  B vac  day0</text>
+  </g>
+  <text class="l" x="20" y="300" style="fill:#52606d">One row = one 8-pixel page, so a change costs one page on I²C (136 bytes); only pages whose FNV-1a hash moved are sent.</text>
+</svg>

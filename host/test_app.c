@@ -434,6 +434,45 @@ static void test_draw_and_telemetry(void)
     CHECK(longest < 80, "longest $ROOM/$CFG body %d bytes", longest);
 }
 
+/* Does the OLED's page 2 (rows 16..23) show `word` at the right edge?  Draws
+ * the word alone on a cleared screen and compares those pixels. */
+static int oled_shows_word(const char *word)
+{
+    oled_clear(); app_draw();
+    uint8_t want[8][36], got[8][36];
+    int wx = OLED_W - 6 * (int)strlen(word);
+    for (int y = 0; y < 8; y++) { for (int x = 0; x < 36 && wx + x < OLED_W; x++) { got[y][x] = (uint8_t)oled_get(wx + x, 16 + y); } }
+    oled_clear(); oled_text(wx, 16, word, OLED_ON);
+    for (int y = 0; y < 8; y++) { for (int x = 0; x < 36 && wx + x < OLED_W; x++) { want[y][x] = (uint8_t)oled_get(wx + x, 16 + y); } }
+    for (int y = 0; y < 8; y++) { for (int x = 0; x < 36 && wx + x < OLED_W; x++) { if (want[y][x] != got[y][x]) { return 0; } } }
+    return 1;
+}
+
+static void test_air_word(void)
+{
+    printf("\n[16] is the air bad?  one word on the OLED and in the shell\n");
+    static const struct { int16_t raw; const char *word; } cases[] = {
+        {100, "OK"}, {500, "FAIR"}, {700, "BAD"}, {900, "ALARM"}, {1000, "ALARM"},
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        fresh();
+        in.aq_raw = cases[i].raw;
+        for (int k = 0; k < 200; k++) { step(); }      /* filter settled */
+        const char *w = app_air_word(app_state()->aq_shown);
+        CHECK(strcmp(w, cases[i].word) == 0 && oled_shows_word(w),
+              "air %d -> \"%s\" on the OLED's right edge", app_state()->aq, w);
+    }
+    fresh(); cmd("ac off"); in.aq_raw = 1000;           /* the longest line: forced, 4 digits */
+    for (int k = 0; k < 200; k++) { step(); }
+    CHECK(oled_shows_word("ALARM"), "AC forced off at air 1000: \"ALARM\" still fits");
+    fresh(); cmd("sensor fail"); step();
+    CHECK(strcmp(app_air_word(app_state()->aq), "FAULT") == 0, "failed sensor -> \"FAULT\"");
+    fresh(); in.aq_raw = 700;
+    for (int k = 0; k < 200; k++) { step(); }
+    cmd("aq");
+    CHECK(strstr(reply, "= BAD") != 0, "`aq` -> \"%s\"", reply);
+}
+
 static void test_health(void)
 {
     printf("\n[15] health: the watchdog logic feeds, starves and forces on time (template)\n");
@@ -478,6 +517,7 @@ int main(void)
     test_events();
     test_draw_and_telemetry();
     test_health();
+    test_air_word();
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52606d"/>
+    </marker>
+  </defs>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .h{font-size:15px;font-weight:600}
+    .s{font-size:12px;fill:#52606d}
+    .k{font-size:12px;font-weight:700;letter-spacing:1px;fill:#52606d}
+    .ln{stroke:#52606d;stroke-width:1.6;fill:none}
+  </style>
+  <rect width="960" height="560" fill="#ffffff"/>
+
+  <!-- inputs -->
+  <text class="k" x="20" y="34">INPUTS (SENSORS)</text>
+  <g>
+    <rect x="20" y="50" width="230" height="62" rx="10" fill="#e8f6ee" stroke="#1f9d55"/>
+    <text class="h" x="34" y="76">PIR motion sensor</text>
+    <text class="s" x="34" y="98">PB0 · EXTI line 0, rising edge</text>
+    <rect x="20" y="126" width="230" height="62" rx="10" fill="#e8f6ee" stroke="#1f9d55"/>
+    <text class="h" x="34" y="152">MQ-2 gas sensor</text>
+    <text class="s" x="34" y="174">PA4 · ADC channel 4, read 100×/s</text>
+    <rect x="20" y="202" width="230" height="62" rx="10" fill="#e8f6ee" stroke="#1f9d55"/>
+    <text class="h" x="34" y="228">Button A — lamp</text>
+    <text class="s" x="34" y="250">PB4 · pull-up, debounced</text>
+    <rect x="20" y="278" width="230" height="62" rx="10" fill="#e8f6ee" stroke="#1f9d55"/>
+    <text class="h" x="34" y="304">Button B — vacuum</text>
+    <text class="s" x="34" y="326">PB5 · pull-up, debounced</text>
+  </g>
+  <path class="ln" d="M250,81 H328" marker-end="url(#a)"/>
+  <path class="ln" d="M250,157 H328" marker-end="url(#a)"/>
+  <path class="ln" d="M250,233 H328" marker-end="url(#a)"/>
+  <path class="ln" d="M250,309 H328" marker-end="url(#a)"/>
+
+  <!-- MCU -->
+  <rect x="330" y="50" width="300" height="290" rx="14" fill="#eaf1fd" stroke="#2f6fdf" stroke-width="2"/>
+  <text class="h" x="480" y="80" text-anchor="middle" style="font-size:17px">ST Nucleo-C031C6</text>
+  <text class="s" x="480" y="102" text-anchor="middle">STM32C031C6 · Arm Cortex-M0+ · 48 MHz</text>
+  <text class="s" x="480" y="120" text-anchor="middle">32 KB flash · 12 KB RAM · no FPU</text>
+  <line x1="350" y1="134" x2="610" y2="134" stroke="#2f6fdf" stroke-opacity=".35"/>
+  <text x="352" y="160" style="font-size:13px">• preemptive RTOS, 6 tasks + idle</text>
+  <text x="352" y="184" style="font-size:13px">• app.c — the room's rules (pure C)</text>
+  <text x="352" y="208" style="font-size:13px">• room clock, 60× real time by default</text>
+  <text x="352" y="232" style="font-size:13px">• IWDG watchdog fed by a health task</text>
+  <text x="352" y="256" style="font-size:13px">• SysTick 1 ms · TIM3 PWM · TIM14 µs</text>
+  <text x="352" y="280" style="font-size:13px">• shell + checksummed telemetry</text>
+  <text x="352" y="304" style="font-size:13px">• bare-metal C on CMSIS registers</text>
+  <text class="s" x="352" y="326">(no HAL) · FLASH 89 % · RAM 91 %</text>
+
+  <!-- outputs -->
+  <text class="k" x="710" y="34">OUTPUTS (ACTUATORS)</text>
+  <rect x="710" y="50" width="230" height="56" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="h" x="724" y="74">Lamp relay → lamp</text>
+  <text class="s" x="724" y="95">PB1 · relay COM–NO</text>
+  <rect x="710" y="118" width="230" height="56" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="h" x="724" y="142">AC relay → air conditioner</text>
+  <text class="s" x="724" y="163">PA7 · relay COM–NO</text>
+  <rect x="710" y="186" width="230" height="56" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="h" x="724" y="210">A4988 → stepper (vacuum)</text>
+  <text class="s" x="724" y="231">PA8 STEP 100/s · PA9 DIR</text>
+  <rect x="710" y="254" width="230" height="56" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="h" x="724" y="278">LEDs</text>
+  <text class="s" x="724" y="299">VAC PB10 · ALARM PB2 · LD4 PA5</text>
+  <rect x="710" y="322" width="230" height="56" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="h" x="724" y="346">Buzzer</text>
+  <text class="s" x="724" y="367">PA6 · TIM3_CH1 square wave</text>
+  <path class="ln" d="M630,78 H708" marker-end="url(#a)"/>
+  <path class="ln" d="M630,146 H708" marker-end="url(#a)"/>
+  <path class="ln" d="M630,214 H708" marker-end="url(#a)"/>
+  <path class="ln" d="M630,282 H708" marker-end="url(#a)"/>
+  <path class="ln" d="M630,326 H670 V350 H708" marker-end="url(#a)"/>
+
+  <!-- bottom: displays and the PC -->
+  <path class="ln" d="M400,340 V385 H230 V418" marker-end="url(#a)"/>
+  <path class="ln" d="M480,340 V418" marker-end="url(#a)"/>
+  <path class="ln" d="M560,340 V385 H750 V418" marker-start="url(#a)" marker-end="url(#a)"/>
+  <rect x="110" y="420" width="240" height="72" rx="10" fill="#f1f5f9" stroke="#61707e"/>
+  <text class="h" x="124" y="446">SSD1306 OLED 128×64</text>
+  <text class="s" x="124" y="467">I²C1 · PB8 SCL · PB9 SDA · 0x3C</text>
+  <text class="s" x="124" y="484">the dashboard</text>
+  <rect x="370" y="420" width="220" height="72" rx="10" fill="#f1f5f9" stroke="#61707e"/>
+  <text class="h" x="384" y="446">TM1637 4-digit clock</text>
+  <text class="s" x="384" y="467">PB13 CLK · PB14 DIO</text>
+  <text class="s" x="384" y="484">bit-banged 2-wire protocol</text>
+  <rect x="610" y="420" width="330" height="72" rx="10" fill="#f3eefc" stroke="#7b4fd0"/>
+  <text class="h" x="624" y="446">PC ground station (Python + Tk)</text>
+  <text class="s" x="624" y="467">USART2 PA2/PA3 · 115 200 baud · Wokwi rfc2217 :4000</text>
+  <text class="s" x="624" y="484">↑ $ROOM $CFG $SYS $CPU $FB · ↓ shell, $KEY, $MIRROR</text>
+
+  <text class="s" x="20" y="530">In the Wokwi simulation the two relays switch LEDs that stand for the lamp and the AC; every part is wired in diagram.json.</text>
+</svg>

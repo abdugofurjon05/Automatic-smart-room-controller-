@@ -118,6 +118,11 @@ int  app_command(const char *line, char *reply, size_t n);
 /* The room clock for the 7-segment display: hours 0..23, minutes 0..59. */
 void app_clock(uint8_t *hh, uint8_t *mm);
 
+/* The air in one word: "OK" (< aq_off), "FAIR" (< aq_on: the AC keeps what it
+ * has), "BAD" (< aq_alarm: the AC turns on), "ALARM" (>= aq_alarm), or
+ * "FAULT" (no reading).  The OLED, the shell and the tests all use this. */
+const char *app_air_word(int aq);
+
 /* ---- provided BY THE PLATFORM, called by the app -------------------------- */
 void app_sound(uint32_t hz, uint32_t ms);     /* a tone; returns at once         */
 

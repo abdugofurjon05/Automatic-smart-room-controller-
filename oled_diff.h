@@ -1,7 +1,7 @@
 /*
  * oled_diff.h - send only the OLED pages whose PIXELS changed
  *
- * _lib/oled.c marks a page dirty when any pixel in it is written to a new
+ * lib/oled.c marks a page dirty when any pixel in it is written to a new
  * value - and oled_clear() writes every lit page to zero, so a dashboard that
  * clears and redraws every frame makes ALL its pages dirty, every frame:
  * 8 x 129 bytes = 1 KB, ~95 ms on Wokwi's ~100 kHz I2C - longer than the

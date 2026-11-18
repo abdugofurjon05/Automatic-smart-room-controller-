@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52606d"/>
+    </marker>
+  </defs>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .h{font-size:15px;font-weight:700}
+    .r{font-size:12px;font-weight:600;fill:#2f6fdf}
+    .b{font-size:12.5px}
+    .s{font-size:12px;fill:#52606d}
+    .k{font-size:12px;font-weight:700;letter-spacing:1px;fill:#52606d}
+    .m{font-family:Consolas,'Courier New',monospace;font-size:12px}
+  </style>
+  <rect width="960" height="560" fill="#ffffff"/>
+
+  <!-- priority axis -->
+  <text class="k" x="12" y="300" transform="rotate(-90 12 300)" text-anchor="middle">PRIORITY</text>
+  <path d="M44,500 V44" stroke="#52606d" stroke-width="1.6" marker-end="url(#a)"/>
+  <text class="s" x="22" y="64">5</text><text class="s" x="22" y="134">4</text><text class="s" x="22" y="204">3</text>
+  <text class="s" x="22" y="274">2</text><text class="s" x="22" y="344">1</text><text class="s" x="22" y="480">0</text>
+  <text class="s" x="54" y="520">higher number = more urgent (the NVIC counts the other way)</text>
+
+  <!-- interrupts -->
+  <rect x="70" y="2" width="440" height="30" rx="8" fill="#fdf0f0" stroke="#d64545"/>
+  <text class="b" x="82" y="22"><tspan font-weight="700">ISRs</tspan>  EXTI0_1: counts PIR edges · SysTick 1 ms · PendSV switch · USART2</text>
+
+  <!-- tasks -->
+  <g>
+    <rect x="70" y="40" width="440" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="84" y="63">input</text><text class="r" x="150" y="63">100 Hz</text>
+    <text class="b" x="84" y="86">PIR level + edges, buttons, gas ADC, station keys · buzzer · STEP</text>
+
+    <rect x="70" y="110" width="440" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="84" y="133">app</text><text class="r" x="150" y="133">50 Hz</text>
+    <text class="b" x="84" y="156">app_step(): the three rules → relays, LEDs, DIR (BSRR)</text>
+
+    <rect x="70" y="180" width="440" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="84" y="203">telem</text><text class="r" x="150" y="203">10 Hz</text>
+    <text class="b" x="84" y="226">$ROOM / $CFG, event-log lines · $SYS and $CPU once a second</text>
+
+    <rect x="70" y="250" width="440" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="84" y="273">display</text><text class="r" x="150" y="273">≤ 20 Hz, best effort</text>
+    <text class="b" x="84" y="296">OLED (changed pages only) · TM1637 clock · $FB mirror</text>
+
+    <rect x="70" y="320" width="214" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="84" y="343">health</text><text class="r" x="150" y="343">4 Hz</text>
+    <text class="b" x="84" y="366">feeds the IWDG</text>
+    <rect x="296" y="320" width="214" height="58" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+    <text class="h" x="310" y="343">shell</text><text class="r" x="360" y="343">on input</text>
+    <text class="b" x="310" y="366">commands, $KEY, $MIRROR</text>
+
+    <rect x="70" y="456" width="440" height="40" rx="10" fill="#f1f5f9" stroke="#61707e"/>
+    <text class="h" x="84" y="481">idle</text><text class="b" x="130" y="481">runs when nothing else is ready — its share is the free CPU</text>
+  </g>
+  <path d="M150,98 V108" stroke="#52606d" stroke-width="1.6" marker-end="url(#a)"/>
+  <text class="s" x="160" y="106" style="font-size:10.5px">room_in_t</text>
+  <path d="M430,108 V100" stroke="#52606d" stroke-width="1.6" marker-end="url(#a)"/>
+  <text class="s" x="440" y="106" style="font-size:10.5px">vac_run, sound</text>
+
+  <!-- shared data -->
+  <text class="k" x="560" y="26">SHARED DATA AND ITS PROTECTION</text>
+  <g>
+    <rect x="560" y="40" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="62">room inputs  <tspan class="s" font-weight="400">input → app</tspan></text>
+    <text class="b" x="574" y="84">2-line critical section; edges and motion sticky</text>
+
+    <rect x="560" y="106" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="128">vac_run · sound mailbox  <tspan class="s" font-weight="400">app → input</tspan></text>
+    <text class="b" x="574" y="150">one byte / one slot, one writer each</text>
+
+    <rect x="560" y="172" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="194">room state  <tspan class="s" font-weight="400">app · display · telem · shell</tspan></text>
+    <text class="b" x="574" y="216"><tspan class="m">app_lock</tspan> mutex, priority inheritance</text>
+
+    <rect x="560" y="238" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="260">I²C1 bus  <tspan class="s" font-weight="400">display · shell (scan)</tspan></text>
+    <text class="b" x="574" y="282"><tspan class="m">bus_lock</tspan> mutex</text>
+
+    <rect x="560" y="304" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="326">UART output  <tspan class="s" font-weight="400">every task</tspan></text>
+    <text class="b" x="574" y="348"><tspan class="m">print_lock</tspan>: whole lines, never mixed</text>
+
+    <rect x="560" y="370" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="392">PIR edge counter  <tspan class="s" font-weight="400">ISR → input</tspan></text>
+    <text class="b" x="574" y="414">one aligned 32-bit word, one writer: no lock</text>
+
+    <rect x="560" y="436" width="380" height="58" rx="10" fill="#fff8e6" stroke="#c99400"/>
+    <text class="h" x="574" y="458">output pins  <tspan class="s" font-weight="400">app (relays, LEDs) · input (STEP)</tspan></text>
+    <text class="b" x="574" y="480">one BSRR store each: no read-modify-write race</text>
+  </g>
+  <text class="s" x="560" y="520">health beats: one counter per task, written only by that task</text>
+</svg>
