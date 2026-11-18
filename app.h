@@ -73,7 +73,12 @@ typedef struct {
     uint16_t aq_off;        /* ... and off at or below this one (hysteresis)     */
     uint16_t aq_alarm;      /* alarm at or above this                            */
     uint16_t ac_min_min;    /* AC must stay on/off at least this long            */
+    uint8_t  airsim;        /* 1: the ROOM AIR MODEL is on (see step_air)        */
+    uint16_t ac_clean;      /* model: air index the AC removes per room minute   */
 } room_cfg_t;
+
+/* The model's other rate: with the AC off a room airs out by itself, slowly. */
+#define AIR_NATURAL_PER_MIN  3u
 
 typedef struct {
     uint32_t tod_ms;        /* room time of day, ms since midnight               */
@@ -85,7 +90,10 @@ typedef struct {
 
     uint8_t  lamp, lamp_mode;
 
-    int16_t  aq;            /* filtered air index 0..1000, -1 = sensor fault     */
+    int16_t  aq;            /* the ROOM's air index 0..1000, -1 = sensor fault:
+                               the sensor's (filtered), or the model's (airsim) */
+    int16_t  aq_sensor;     /* the sensor alone, filtered, 0..1000               */
+    int32_t  air_milli;     /* the model's room air, x1000 (fixed point)         */
     int16_t  aq_shown;      /* what the OLED shows: aq, moved in steps of 5      */
     int32_t  aq_q4;         /* the filter's state, x16 (Q4 fixed point)          */
     uint8_t  aq_fault;      /* sensor failed (or `sensor fail` injected)         */

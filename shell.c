@@ -43,7 +43,7 @@ static void cmd_help(void)
 {
     say("room   : status | time HH:MM | speed N | clean HH:MM [min] | clean now | clean off\n"
         "         lamp N|on|off|auto | empty N | wait N | aq ON OFF [ALARM] | ac auto|on|off|N\n"
-        "         sensor fail|ok | aq cal (this air is clean)\n"
+        "         sensor fail|ok | aq cal (this air is clean) | airsim on|off|N (room air model)\n"
         "system : stats | health | scan | hang <task> | spin <task> | reset | quiet | loud\n");
 }
 

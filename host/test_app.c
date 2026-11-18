@@ -94,6 +94,7 @@ static void fresh(void)
     app_init(0);
     reset_in();
     cmd("clean off");              /* tests that want the vacuum ask for it */
+    cmd("airsim off");             /* the air = the sensor; [17] tests the model */
     drain_events();
 }
 
@@ -473,6 +474,61 @@ static void test_air_word(void)
     CHECK(strstr(reply, "= BAD") != 0, "`aq` -> \"%s\"", reply);
 }
 
+static int ac_is_off(void) { return !app_state()->ac; }
+
+static void test_air_model(void)
+{
+    printf("\n[17] room air model: the AC cleans the air by itself (airsim)\n");
+    fresh(); cmd("airsim on");
+    CHECK(app_cfg()->airsim == 1 && app_cfg()->ac_clean == 30, "airsim on, the AC removes %u per room minute", app_cfg()->ac_clean);
+    in.aq_raw = 100; run_room_min(2);
+    int16_t clean = app_state()->aq;
+    CHECK(clean >= 90 && clean <= 100, "clean room: air %d (sensor 100, airing out slowly)", clean);
+
+    in.aq_raw = 700;                                   /* smoke: the sensor jumps by 600 */
+    uint32_t n = steps_until(ac_on, 1000u);
+    int16_t peak = app_state()->aq;
+    CHECK(app_state()->ac && peak >= 600, "smoke -> air %d, AC on after %lu ms", peak, (unsigned long)(n * APP_PERIOD_MS));
+
+    uint32_t steps = steps_until(ac_is_off, 100000u);
+    uint32_t room_s = steps * APP_PERIOD_MS * app_cfg()->speed / 1000u;
+    CHECK(!app_state()->ac && room_s >= 6u * 60u && room_s <= 12u * 60u,
+          "the AC cleaned the room: off after %lu room s = %lu real s at x60 (sensor still 700)",
+          (unsigned long)room_s, (unsigned long)(room_s / 60u));
+    CHECK(app_state()->aq <= 450 && strcmp(app_air_word(app_state()->aq), "FAIR") == 0,
+          "air %d -> \"%s\": below the off line, above OK", app_state()->aq, app_air_word(app_state()->aq));
+    int16_t a0 = app_state()->aq;
+    run_room_min(10);
+    CHECK(!app_state()->ac && app_state()->aq < a0 && app_state()->aq > a0 - 40,
+          "AC off: the room airs out slowly by itself, %d -> %d in 10 min", a0, app_state()->aq);
+
+    in.aq_raw = 100;                                   /* the window opens: sensor -600 */
+    run_room_min(1);
+    CHECK(app_state()->aq == 0 && strcmp(app_air_word(app_state()->aq), "OK") == 0,
+          "fresh air (sensor -600) -> air %d, \"OK\"", app_state()->aq);
+
+    printf("    alarm-level smoke takes longer; a faster AC cleans sooner\n");
+    fresh(); cmd("airsim on"); in.aq_raw = 100; run_room_min(1);
+    in.aq_raw = 950; steps_until(ac_on, 1000u);
+    uint32_t slow = steps_until(ac_is_off, 200000u) * APP_PERIOD_MS * app_cfg()->speed / 60000u;
+    fresh(); cmd("airsim on"); cmd("airsim 90"); in.aq_raw = 100; run_room_min(1);
+    in.aq_raw = 950; steps_until(ac_on, 1000u);
+    uint32_t fast = steps_until(ac_is_off, 200000u) * APP_PERIOD_MS * app_cfg()->speed / 60000u;
+    CHECK(slow > fast && fast >= 3u, "from 950: %lu room min at 30/min, %lu at 90/min (3 min minimum)",
+          (unsigned long)slow, (unsigned long)fast);
+
+    printf("    airsim off: the air is the sensor (a real board)\n");
+    fresh(); in.aq_raw = 700; run_room_min(30);
+    CHECK(app_state()->ac && app_state()->aq >= 695, "model off: air %d after 30 min, AC still on", app_state()->aq);
+    char body[96];
+    int len = 0;
+    for (int i = 0; i < 10; i++) { len = app_telemetry(body, sizeof body); }
+    CHECK(strncmp(body, "CFG,", 4) == 0 && len < 80, "$CFG carries airsim, rate, sensor (%d bytes)", len);
+    uint16_t keep = app_cfg()->ac_clean;
+    cmd("airsim 0");
+    CHECK(app_cfg()->ac_clean == keep, "`airsim 0` refused (rate %u kept)", app_cfg()->ac_clean);
+}
+
 static void test_health(void)
 {
     printf("\n[15] health: the watchdog logic feeds, starves and forces on time (template)\n");
@@ -518,6 +574,7 @@ int main(void)
     test_draw_and_telemetry();
     test_health();
     test_air_word();
+    test_air_model();
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

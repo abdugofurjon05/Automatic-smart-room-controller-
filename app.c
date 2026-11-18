@@ -41,6 +41,7 @@
 static room_cfg_t   cfg;
 static room_state_t s;
 static uint8_t      aq_primed;             /* the filter has its first sample */
+static uint8_t      air_primed;            /* the room model has its start    */
 static uint8_t      inject_aq_fault;       /* `sensor fail` from the shell    */
 static uint8_t      lamp_manual_change;    /* the next lamp change is manual  */
 static uint32_t     alarm_beep_at;         /* real ms of the next alarm beep  */
@@ -165,14 +166,17 @@ void app_init(uint32_t seed)
     cfg.aq_off     = 450;
     cfg.aq_alarm   = 850;
     cfg.ac_min_min = 3;
+    cfg.airsim     = 1;                         /* the simulated room's air: on */
+    cfg.ac_clean   = 30;                        /* AC: 700 -> 450 in ~8 room min */
 
-    s.tod_ms        = 8u * 3600000u;            /* the room boots at 08:00 */
+    s.tod_ms       = 8u * 3600000u;            /* the room boots at 08:00 */
     s.quiet_ms      = QUIET_CAP;                /* nobody has moved yet    */
     s.lamp_quiet_ms = QUIET_CAP;
     s.ac_since_ms   = QUIET_CAP;                /* AC free to switch now   */
     s.aq            = -1;
     s.aq_shown      = -1;
     aq_primed = 0;
+    air_primed = 0;
     inject_aq_fault = 0;
     lamp_manual_change = 0;
     alarm_beep_at = 0;
@@ -216,12 +220,37 @@ static void step_air(uint32_t room_dt, int16_t raw)
         s.aq_fault = 1;
         s.aq = -1;
         aq_primed = 0;
+        air_primed = 0;
     } else {
         if (s.aq_fault) { ev(EV_SENSOR_OK); s.aq_fault = 0; }
         int32_t x = raw > 1000 ? 1000 : raw;
         if (!aq_primed) { s.aq_q4 = x * 16; aq_primed = 1; s.aq_shown = (int16_t)x; }
         else            { s.aq_q4 += (x * 16 - s.aq_q4) / 8; }    /* EMA, alpha 1/8 */
-        s.aq = (int16_t)((s.aq_q4 + 8) / 16);
+        int16_t sensor = (int16_t)((s.aq_q4 + 8) / 16);
+
+        /* ---- the ROOM AIR MODEL (cfg.airsim) -----------------------------
+         * In the simulator nothing cleans the air: the gas sensor reads what
+         * its slider (or the station's keys 1-5) says, whatever the AC does.
+         * The model gives the room an air of its own:
+         *   - a CHANGE in the sensor is pollution coming in (it rose) or
+         *     fresh air (it fell): the room's air moves by the same amount;
+         *   - with the AC on, the room loses cfg.ac_clean per room minute;
+         *     with it off, it airs out by itself, AIR_NATURAL_PER_MIN.
+         * Kept x1000 (fixed point, lesson 10): at speed 1 one step removes
+         * 30 * 20 / 60 = 10 thousandths - an integer index would lose it.
+         * On a REAL board the sensor measures the real room: `airsim off`. */
+        if (cfg.airsim) {
+            if (!air_primed) { s.air_milli = (int32_t)sensor * 1000; air_primed = 1; }
+            else             { s.air_milli += (int32_t)(sensor - s.aq_sensor) * 1000; }
+            uint32_t rate = s.ac ? cfg.ac_clean : AIR_NATURAL_PER_MIN;    /* per room minute */
+            s.air_milli -= (int32_t)(rate * room_dt / 60u);               /* x1000 per room ms */
+            if (s.air_milli < 0)       { s.air_milli = 0; }
+            if (s.air_milli > 1000000) { s.air_milli = 1000000; }
+            s.aq = (int16_t)((s.air_milli + 500) / 1000);
+        } else {
+            s.aq = sensor;
+        }
+        s.aq_sensor = sensor;
     }
     /* What the SCREEN shows moves only in steps of 5: a reading that wobbles
      * by one count would otherwise resend an OLED page every frame. */
@@ -513,18 +542,20 @@ void app_draw(void)
  *  ROOM,<real ms>,<room s of day>,<speed>,<motion>,<occupied>,<quiet s>,
  *       <lamp>,<lamp mode>,<air>,<ac>,<alarm>,<vac>,<cleaned s>,<run s>,<clean at>
  *  CFG,<lamp min>,<empty min>,<clean at>,<clean min>,<wait min>,<aq on>,
- *      <aq off>,<aq alarm>,<ac min>,<ac mode>,<runs>,<stops>,<ac switches>
+ *      <aq off>,<aq alarm>,<ac min>,<ac mode>,<runs>,<stops>,<ac switches>,
+ *      <airsim>,<ac clean per min>,<sensor alone>
  * ============================================================================ */
 int app_telemetry(char *body, size_t n)
 {
     if (++tel_calls % 10u == 0u) {
-        return snprintf(body, n, "CFG,%u,%u,%d,%u,%u,%u,%u,%u,%u,%u,%lu,%lu,%lu",
+        return snprintf(body, n, "CFG,%u,%u,%d,%u,%u,%u,%u,%u,%u,%u,%lu,%lu,%lu,%u,%u,%d",
                         (unsigned)cfg.lamp_min, (unsigned)cfg.empty_min, (int)cfg.clean_at,
                         (unsigned)cfg.clean_min, (unsigned)cfg.wait_min, (unsigned)cfg.aq_on,
                         (unsigned)cfg.aq_off, (unsigned)cfg.aq_alarm, (unsigned)cfg.ac_min_min,
                         (unsigned)s.ac_mode, (unsigned long)(s.vac_runs % 100000u),
                         (unsigned long)(s.vac_stops % 100000u),
-                        (unsigned long)(s.ac_switches % 100000u));
+                        (unsigned long)(s.ac_switches % 100000u),
+                        (unsigned)cfg.airsim, (unsigned)cfg.ac_clean, (int)s.aq_sensor);
     }
     uint32_t quiet_s = s.quiet_ms / 1000u;
     if (quiet_s > 999999u) { quiet_s = 999999u; }
@@ -589,9 +620,10 @@ static int status(char *r, size_t n)
         s.lamp ? "ON" : "OFF", lm[s.lamp_mode], (unsigned)cfg.lamp_min);
     if (k < 0 || (size_t)k >= n) { return k; }
     int k2 = snprintf(r + k, n - (size_t)k,
-        "air   %d %s (AC on >= %u, off <= %u, alarm >= %u) AC %s (%s), min %u min\n"
+        "air   %d %s (sensor %d, model %s) AC on >= %u, off <= %u, alarm >= %u; AC %s (%s), min %u min\n"
         "vac   %s, %lu/%u min, plan ",
-        (int)s.aq, app_air_word(s.aq), (unsigned)cfg.aq_on, (unsigned)cfg.aq_off,
+        (int)s.aq, app_air_word(s.aq), (int)s.aq_sensor, cfg.airsim ? "on" : "off",
+        (unsigned)cfg.aq_on, (unsigned)cfg.aq_off,
         (unsigned)cfg.aq_alarm, s.ac ? "ON" : "OFF", am[s.ac_mode], (unsigned)cfg.ac_min_min,
         vs[s.vac], (unsigned long)(s.vac_done_ms / MIN_MS), (unsigned)cfg.clean_min);
     if (k2 < 0 || (size_t)(k + k2) >= n) { return k + k2; }
@@ -704,6 +736,23 @@ int app_command(const char *line, char *r, size_t n)
         if (!at_end(p) || a > 60) { return snprintf(r, n, "usage: ac auto|on|off | ac N  (minimum on/off time, 0..60 min)"); }
         cfg.ac_min_min = (uint16_t)a;
         return snprintf(r, n, "AC stays on/off at least %ld min (compressor protection)", a);
+    }
+    if (word(line, "airsim")) {
+        const char *q = skip(line + 6);
+        if (word(q, "on")) {
+            cfg.airsim = 1;
+            air_primed = 0;                         /* start from the sensor's reading */
+            return snprintf(r, n, "room air model ON: the AC removes %u per room minute, the room airs out %u per minute by itself",
+                            (unsigned)cfg.ac_clean, AIR_NATURAL_PER_MIN);
+        }
+        if (word(q, "off")) {
+            cfg.airsim = 0;
+            return snprintf(r, n, "room air model OFF: the air index is the sensor's reading (a real board)");
+        }
+        p = number(q, &a);
+        if (!at_end(p) || a < 1 || a > 500) { return snprintf(r, n, "usage: airsim on | airsim off | airsim N  (AC cleaning per room minute, 1..500)"); }
+        cfg.ac_clean = (uint16_t)a;
+        return snprintf(r, n, "the AC removes %ld air index per room minute", a);
     }
     if (word(line, "sensor")) {
         const char *q = skip(line + 6);

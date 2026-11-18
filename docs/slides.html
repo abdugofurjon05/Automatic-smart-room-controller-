@@ -91,6 +91,23 @@
   </div></div>
 </section>
 
+<!-- what I used -->
+<section class="slide">
+  <h2><small>Tools</small>What I used</h2>
+  <div class="body"><div class="col">
+  <table style="font-size:18px">
+    <tr><th>Kind</th><th>What</th></tr>
+    <tr><td>Board</td><td>ST Nucleo-C031C6 — STM32C031C6, Cortex-M0+, 48 MHz, 32 KB flash, 12 KB RAM</td></tr>
+    <tr><td>Sensors</td><td>PIR motion sensor · MQ-2 gas sensor · 2 push buttons</td></tr>
+    <tr><td>Actuators</td><td>2 relays (lamp, AC) · A4988 + stepper (vacuum) · 4 LEDs · buzzer</td></tr>
+    <tr><td>Displays</td><td>SSD1306 OLED (I²C) · TM1637 7-segment clock</td></tr>
+    <tr><td>Firmware</td><td>C11, bare metal, CMSIS registers, <b>no HAL</b> · arm-none-eabi-gcc 15.2.1 · course RTOS</td></tr>
+    <tr><td>Simulator</td><td>Wokwi in VS Code — the whole room in <code>diagram.json</code></td></tr>
+    <tr><td>PC</td><td>Python + Tk ground station (uv, pyserial) · 81 host tests · git / GitHub</td></tr>
+  </table>
+  </div></div>
+</section>
+
 <!-- 4 -->
 <section class="slide">
   <h2><small>Hardware</small>The system</h2>
@@ -104,7 +121,7 @@
     <div class="col">
       <div class="grid4" style="grid-template-columns:repeat(2,1fr)">
         <div class="stat"><div class="big">48</div><span>MHz Cortex-M0+, no FPU</span></div>
-        <div class="stat"><div class="big">32</div><span>KB flash · 89 % used</span></div>
+        <div class="stat"><div class="big">32</div><span>KB flash · 92 % used</span></div>
         <div class="stat"><div class="big">12</div><span>KB RAM · 91 % used</span></div>
         <div class="stat"><div class="big">0</div><span>HAL calls — CMSIS registers only</span></div>
       </div>
@@ -175,6 +192,12 @@ static void put(GPIO_TypeDef *p,
   </div>
 </section>
 
+<!-- one event through the code -->
+<section class="slide">
+  <h2><small>How it works</small>One event through the code</h2>
+  <div class="fig"><img src="img/flow.svg" alt="motion to lamp through the code"></div>
+</section>
+
 <!-- 9 -->
 <section class="slide">
   <h2><small>Rule 1</small>The lamp</h2>
@@ -215,6 +238,13 @@ s.aq     = (s.aq_q4 + 8) / 16;</pre>
   <h2><small>Rule 2</small>Hysteresis + minimum on/off time</h2>
   <div class="fig"><img src="img/hysteresis.svg" alt="hysteresis"></div>
   <p style="font-size:19px;margin:6px 0 0">Measured: <b>1</b> relay switch in 50 000 steps of ±25 noise around 600. Failed sensor → AC forced <b>on</b> (ventilate), red LED solid, beep every 2 s.</p>
+</section>
+
+<!-- air model -->
+<section class="slide">
+  <h2><small>Rule 2</small>How long does the AC take? — the room air model</h2>
+  <div class="fig"><img src="img/air_model.svg" alt="air model"></div>
+  <p style="font-size:19px;margin:6px 0 0">In a simulator nothing cleans the air, so the firmware models it: a sensor <b>change</b> = pollution in; the AC removes <b>30 per room minute</b>. 700 → 450 in <b>≈ 8 s</b>; 950 → ≈ 16 s. <code>airsim off</code> on a real board.</p>
 </section>
 
 <!-- 12 -->
@@ -332,9 +362,9 @@ hang display      spin app</pre>
 
 <!-- 20 -->
 <section class="slide">
-  <h2><small>Testing</small>70 checks on the PC, 0 failed</h2>
+  <h2><small>Testing</small>81 checks on the PC, 0 failed</h2>
   <div class="grid4">
-    <div class="stat"><div class="big">70</div><span>host checks, 16 groups</span></div>
+    <div class="stat"><div class="big">81</div><span>host checks, 17 groups</span></div>
     <div class="stat"><div class="big">0</div><span>warnings (-Wall -Wextra)</span></div>
     <div class="stat"><div class="big">7</div><span>room days fuzzed, &lt; 1 s</span></div>
     <div class="stat"><div class="big">0</div><span>motor steps during motion</span></div>
@@ -393,6 +423,7 @@ hang display      spin app</pre>
     <tr><td>Reset request that never returns</td><td>review</td><td>AIRCR request, wait, carry on</td></tr>
     <tr><td>"Is the air bad?" unclear</td><td>use</td><td>one verdict word everywhere</td></tr>
     <tr><td>Schedule needed exact typing</td><td>use</td><td>SET TIME window with board confirmation</td></tr>
+    <tr><td>AC never made the simulated air better</td><td>use</td><td>room air model (<code>airsim</code>)</td></tr>
   </table>
   <div class="call" style="font-size:19px">Each level of testing found faults the others could not.</div>
 </section>
@@ -417,7 +448,7 @@ hang display      spin app</pre>
     <tr><th>#</th><th>Do</th><th>See</th></tr>
     <tr><td>1</td><td>start the simulation + station</td><td>banner, dashboard, clock 08:00</td></tr>
     <tr><td>2</td><td>PIR → simulate motion</td><td>lamp on; off by itself ~5 s later</td></tr>
-    <tr><td>3</td><td>key 4, then 3, then 1</td><td>BAD → AC on; stays on (hysteresis); off after min time</td></tr>
+    <tr><td>3</td><td>key 4</td><td>BAD → AC on → "≤ 450 in ~8 s" → AC off by itself</td></tr>
     <tr><td>4</td><td>SET TIME → in 5 min → Save</td><td>board confirmed; stepper turns</td></tr>
     <tr><td>5</td><td>hold <code>s</code> while cleaning</td><td>motor stops at once, safety log</td></tr>
     <tr><td>6</td><td><code>sensor fail</code></td><td>FAULT, AC forced on, red LED solid</td></tr>
@@ -431,7 +462,8 @@ hang display      spin app</pre>
   <h1 style="font-size:46px">A room that runs itself — safely</h1>
   <ul style="font-size:24px;max-width:1050px">
     <li>three rules, each with its edge handled: timeout, hysteresis + fail-safe, empty-room + same-step stop</li>
-    <li>pure-C logic → 70 checks, a week of room time in under a second</li>
+    <li>an AC that visibly cleans the air (room air model) and one word for "is the air bad?"</li>
+    <li>pure-C logic → 81 checks, a week of room time in under a second</li>
     <li>six RTOS tasks, race-free sharing, a watchdog that watches every task</li>
     <li>a ground station that shows the room and sets the schedule</li>
   </ul>

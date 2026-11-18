@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52606d"/>
+    </marker>
+  </defs>
+  <style>
+    text{font-family:'Segoe UI',Arial,sans-serif;fill:#1f2933}
+    .n{font-size:13px;font-weight:700;fill:#2f6fdf}
+    .h{font-size:14.5px;font-weight:700}
+    .b{font-size:12.5px}
+    .f{font-family:Consolas,'Courier New',monospace;font-size:12px;fill:#52606d}
+    .t{font-size:12px;font-weight:700;fill:#e07b00}
+    .ln{stroke:#52606d;stroke-width:1.8;fill:none}
+  </style>
+  <rect width="960" height="470" fill="#ffffff"/>
+
+  <!-- row 1 -->
+  <rect x="20"  y="30" width="205" height="104" rx="10" fill="#e8f6ee" stroke="#1f9d55"/>
+  <text class="n" x="34" y="52">1  hardware</text>
+  <text class="h" x="34" y="74">PIR output goes high</text>
+  <text class="b" x="34" y="94">someone walks in;</text>
+  <text class="b" x="34" y="112">pin PB0 rises 0 → 3.3 V</text>
+
+  <rect x="255" y="30" width="205" height="104" rx="10" fill="#fdf0f0" stroke="#d64545"/>
+  <text class="n" x="269" y="52">2  interrupt (µs)</text>
+  <text class="h" x="269" y="74">EXTI0_1_IRQHandler()</text>
+  <text class="f" x="269" y="93">room_io.c</text>
+  <text class="b" x="269" y="112">clears the flag, counts</text>
+  <text class="b" x="269" y="128">the edge: pir_edges_isr++</text>
+
+  <rect x="490" y="30" width="205" height="104" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+  <text class="n" x="504" y="52">3  input task, 100 Hz</text>
+  <text class="h" x="504" y="74">task_input()</text>
+  <text class="f" x="504" y="93">Main.c</text>
+  <text class="b" x="504" y="112">reads level + new edges,</text>
+  <text class="b" x="504" y="128">stores them in shared_in</text>
+
+  <rect x="725" y="30" width="215" height="104" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+  <text class="n" x="739" y="52">4  app task, 50 Hz</text>
+  <text class="h" x="739" y="74">task_app()</text>
+  <text class="f" x="739" y="93">Main.c</text>
+  <text class="b" x="739" y="112">takes shared_in, locks the</text>
+  <text class="b" x="739" y="128">room, calls app_step()</text>
+
+  <path class="ln" d="M225,82 H253" marker-end="url(#a)"/>
+  <path class="ln" d="M460,82 H488" marker-end="url(#a)"/>
+  <path class="ln" d="M695,82 H723" marker-end="url(#a)"/>
+  <text class="t" x="470" y="22">≤ 10 ms</text>
+  <text class="t" x="700" y="22">≤ 20 ms</text>
+  <path class="ln" d="M832,134 V172" marker-end="url(#a)"/>
+
+  <!-- row 2, right to left -->
+  <rect x="725" y="174" width="215" height="104" rx="10" fill="#e8f6ee" stroke="#1f9d55" stroke-width="2"/>
+  <text class="n" x="739" y="196">5  the rules (pure C)</text>
+  <text class="h" x="739" y="218">app_step() → step_lamp()</text>
+  <text class="f" x="739" y="237">app.c</text>
+  <text class="b" x="739" y="256">motion → quiet = 0 → lamp = 1</text>
+  <text class="b" x="739" y="272">logs "lamp ON - motion"</text>
+
+  <rect x="490" y="174" width="205" height="104" rx="10" fill="#eaf1fd" stroke="#2f6fdf"/>
+  <text class="n" x="504" y="196">6  outputs</text>
+  <text class="h" x="504" y="218">app_outputs(), io_write()</text>
+  <text class="f" x="504" y="237">app.c · room_io.c</text>
+  <text class="b" x="504" y="256">GPIOB-&gt;BSRR = 1 &lt;&lt; 1</text>
+  <text class="b" x="504" y="272">(PB1 high, one store)</text>
+
+  <rect x="255" y="174" width="205" height="104" rx="10" fill="#fff3e3" stroke="#e07b00"/>
+  <text class="n" x="269" y="196">7  hardware</text>
+  <text class="h" x="269" y="218">relay closes → lamp ON</text>
+  <text class="b" x="269" y="240">the module's transistor</text>
+  <text class="b" x="269" y="256">energises the coil; COM–NO</text>
+  <text class="b" x="269" y="272">switches the lamp</text>
+
+  <path class="ln" d="M725,226 H697" marker-end="url(#a)"/>
+  <path class="ln" d="M490,226 H462" marker-end="url(#a)"/>
+
+  <!-- row 3: the reporting side -->
+  <path class="ln" d="M832,278 V320 H592 V338" marker-end="url(#a)"/>
+  <path class="ln" d="M832,320 H832 V338" marker-end="url(#a)"/>
+  <rect x="490" y="340" width="205" height="96" rx="10" fill="#f1f5f9" stroke="#61707e"/>
+  <text class="n" x="504" y="362">display task, ≤ 20 Hz</text>
+  <text class="h" x="504" y="384">app_draw() → OLED</text>
+  <text class="b" x="504" y="404">"LAMP ON motion", header</text>
+  <text class="b" x="504" y="420">OCCUPIED; changed pages only</text>
+  <rect x="725" y="340" width="215" height="96" rx="10" fill="#f3eefc" stroke="#7b4fd0"/>
+  <text class="n" x="739" y="362">telem task, 10 Hz</text>
+  <text class="h" x="739" y="384">$ROOM + event line</text>
+  <text class="b" x="739" y="404">the station lights the room,</text>
+  <text class="b" x="739" y="420">the PIR cone ripples</text>
+
+  <text class="b" x="20" y="330" style="fill:#52606d">Total: motion → relay in under</text>
+  <text class="b" x="20" y="348" style="fill:#52606d">30 ms by design (10 ms input +</text>
+  <text class="b" x="20" y="366" style="fill:#52606d">20 ms app period). The same path</text>
+  <text class="b" x="20" y="384" style="fill:#52606d">carries smoke → AC (step_air) and</text>
+  <text class="b" x="20" y="402" style="fill:#52606d">motion → vacuum stop (step_vacuum).</text>
+</svg>

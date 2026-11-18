@@ -56,7 +56,7 @@ or Arm GNU Toolchain).
 ## Run it
 
 ```
-.\build.bat                 FLASH 29248 B / 32 KB, RAM 11208 B / 12 KB, zero warnings
+.\build.bat                 FLASH 30024 B / 32 KB, RAM 11224 B / 12 KB, zero warnings
 ./build.sh                  the same, from Git Bash / Linux / macOS (identical Main.bin)
 ```
 
@@ -94,7 +94,23 @@ To make the air bad on purpose: press **`4`** (index 700 → BAD) or **`5`**
 (900 → ALARM) in the station, **`1`** to clean it again — or drag the Wokwi
 gas sensor's *ppm* slider up. The index is measured from the clean-air
 baseline taken at boot (the station shows it as *clean air 885* under the
-gauge), so 0 means "as clean as at boot".
+gauge), so 0 means "as clean as at boot". If the slider barely moves the
+index, put it all the way down, type `aq cal`, then drag it up.
+
+**Does the AC clean the air? — the room air model.** In a simulator nothing
+cleans the air: the sensor reads whatever its slider says. So the firmware
+gives the room an air of its own (`airsim on`, the default):
+
+- a **change** in the sensor is pollution coming in (it rose) or fresh air (it
+  fell) — the room's air moves by the same amount;
+- while the **AC is on** it removes **30** air index per room minute
+  (`airsim N` changes it); with the AC off the room airs out by itself, 3 per
+  minute.
+
+So smoke at 700 → AC on → the air falls to 450 in about **8 room minutes =
+8 real seconds** at ×60 → AC off, by itself. The station's air card counts it
+down (*AC cleaning: ≤ 450 in ~8 s*). From 950 (alarm) it takes ~16 room
+minutes. On a real board the sensor measures the real room: type `airsim off`.
 
 **When does the robot clean?** Press **SET TIME** on the station's vacuum
 card. A window opens: pick the hour and minute (or a quick button: 07:00 …
@@ -108,7 +124,7 @@ plan. **Clean now** sends `clean now`, **No schedule** sends `clean off`.
 second):
 
 ```
-host\run.bat                70 checks, 0 failed
+host\run.bat                81 checks, 0 failed
 ```
 
 `run.bat` uses `gcc` if it is on PATH; otherwise it fetches zig's C compiler
@@ -179,6 +195,7 @@ for the AC (and another for the lamp). The relays are set to
 | `ac auto\|on\|off` / `ac N` | AC mode / minimum on-off time (min) |
 | `sensor fail\|ok` | inject / remove an air-sensor fault |
 | `aq cal` | take the air now as clean (the gas sensor's baseline) |
+| `airsim on\|off` / `airsim N` | the room air model on/off / how much the AC cleans per room minute (default 30) |
 | `stats` `health` `scan` `hang <task>` `spin <task>` `reset` `quiet` `loud` | the template's system commands |
 
 ---
@@ -278,7 +295,7 @@ index is how far the reading has climbed from there to the top of the range:
 
 ## Memory
 
-`FLASH 29248 B / 32768 (89.3 %)`, `RAM 11208 B / 12288 (91.2 %)` — stacks:
+`FLASH 30024 B / 32768 (91.6 %)`, `RAM 11224 B / 12288 (91.3 %)` — stacks:
 input 160, app 224, telem 288, display 224, health 256, shell 320 words.
 Check the high-water marks with `stats`.
 
@@ -294,7 +311,7 @@ Check the high-water marks with `stats`.
 | `tm1637.c/.h` | the 7-segment clock, bit-banged |
 | `oled_diff.c/.h` | send only OLED pages that changed |
 | `health.c`, `wdog.c`, `prof.c` | from the template, unchanged |
-| `host/test_app.c`, `host/run.bat` | 70 checks on the PC |
+| `host/test_app.c`, `host/run.bat` | 81 checks on the PC |
 | `diagram.json`, `wokwi.toml` | the Wokwi circuit and config |
 | `station/station.py`, `station/views/l19_smart_room.py` | the ground station and its room view (air verdict, SET TIME window) |
 | `lib/`, `startup/`, `cmsis/` | course drivers, startup code and register headers, carried so the project builds on its own |

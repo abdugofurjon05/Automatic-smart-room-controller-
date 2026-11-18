@@ -170,8 +170,10 @@ class SmartRoom(View):
                 self.air_hist.popleft()
             self._timeline(r)
         elif name == "CFG" and len(v) >= 13:
+            # the last three (firmware with the room air model): model on/off,
+            # the AC's cleaning per room minute, and the sensor's own reading
             keys = ("lamp_min", "empty", "at", "clean", "wait", "on", "off", "alarm", "acmin",
-                    "acmode", "runs", "stops", "acsw")
+                    "acmode", "runs", "stops", "acsw", "airsim", "acclean", "sensor")
             self.cfg = dict(zip(keys, v))
         elif name == "SYS" and len(v) >= 6:
             if self.sys and v[0] > self.sys[0]:
@@ -891,11 +893,22 @@ class SmartRoom(View):
         col = self.air_verdict(r["air"])[1]
         c.create_text(gx, gy - gr * 0.38, fill=col, font=self.fnt(17, True),
                       text="--" if r["air"] < 0 else f"{air}")
+        # With the room air model on, the AC really cleans: say how long it will take.
+        model = bool(self._cfg("airsim", 0))
+        rate = self._cfg("acclean", 30) or 30
+        if model and r["ac"] and r["air"] > off_t:
+            room_min = (r["air"] - off_t) / rate                 # until the AC's off line
+            real_s = room_min * 60.0 / max(1, r["speed"])
+            meaning = f"AC cleaning: <= {off_t} in ~{real_s:.0f} s"
         c.create_text(gx, gy + 12, fill=col, font=self.fnt(8, True), text=meaning)
+        parts = []
         if self.cpu and len(self.cpu) >= 9:
             raw, base = self.cpu[-2], self.cpu[-1]
-            c.create_text(x + w / 2, y + h - 8, anchor="s", fill=DIM, font=self.fnt(8),
-                          text=f"sensor {raw}/1000, clean air {base if base >= 0 else '...'}")
+            parts.append(f"sensor {raw}/1000, clean air {base if base >= 0 else '...'}")
+        if model:
+            parts.append(f"model: AC -{rate}/min")
+        if parts:
+            c.create_text(x + w / 2, y + h - 8, anchor="s", fill=DIM, font=self.fnt(8), text="  ·  ".join(parts))
 
     def _day_card(self, x, y, w, h, now):
         c = self.c
